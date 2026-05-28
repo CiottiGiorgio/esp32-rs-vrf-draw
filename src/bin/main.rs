@@ -7,16 +7,33 @@
 )]
 #![deny(clippy::large_stack_frames)]
 
+use core::fmt::{Debug, Formatter};
 use embassy_executor::Spawner;
 use embassy_time::{Duration, Timer};
+use embedded_storage::ReadStorage;
 use esp_backtrace as _;
 use esp_hal::clock::CpuClock;
 use esp_hal::timer::timg::TimerGroup;
+use esp_storage::FlashStorage;
 use log::info;
+use postcard::fixint::be::deserialize;
+use postcard::{from_bytes, take_from_bytes, to_vec};
+use serde::{Deserialize, Serialize};
 
 // This creates a default app-descriptor required by the esp-idf bootloader.
 // For more information see: <https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/app_image_format.html#application-description>
 esp_bootloader_esp_idf::esp_app_desc!();
+
+#[derive(Serialize, Deserialize)]
+struct StorageStructure {
+    private_key: [u8; 32],
+}
+
+impl Debug for StorageStructure {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
+        write!(f, "StorageStructure: {{ private_key: *** }}")
+    }
+}
 
 #[allow(
     clippy::large_stack_frames,
@@ -49,6 +66,9 @@ async fn main(spawner: Spawner) -> ! {
     let _ = peripherals.GPIO16;
     let _ = peripherals.GPIO20;
 
+    let mut flash = FlashStorage::new(peripherals.FLASH);
+    info!("Initialized storage driver");
+
     let timg0 = TimerGroup::new(peripherals.TIMG0);
     let sw_interrupt =
         esp_hal::interrupt::software::SoftwareInterruptControl::new(peripherals.SW_INTERRUPT);
@@ -56,11 +76,17 @@ async fn main(spawner: Spawner) -> ! {
 
     info!("Embassy initialized!");
 
+    let mut buffer: [u8; _] = [0; 128];
+    flash.read(0, &mut buffer).unwrap();
+    let deserialize_result = take_from_bytes::<StorageStructure>(&buffer);
+    if let Ok((storage_struct, _)) = deserialize_result {
+        info!("Read a StorageStruct: {:?}", storage_struct);
+    }
+
     // TODO: Spawn some tasks
     let _ = spawner;
 
     loop {
-        info!("Hello world!");
         Timer::after(Duration::from_secs(1)).await;
     }
 
