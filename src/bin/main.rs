@@ -7,33 +7,23 @@
 )]
 #![deny(clippy::large_stack_frames)]
 
-use core::fmt::{Debug, Formatter};
+use coin_toss::storage;
+use ed25519_dalek::SigningKey;
+use ed25519_dalek::ed25519::signature::Keypair;
 use embassy_executor::Spawner;
 use embassy_time::{Duration, Timer};
-use embedded_storage::ReadStorage;
 use esp_backtrace as _;
+use esp_bootloader_esp_idf::partitions::Error::StorageError;
 use esp_hal::clock::CpuClock;
+use esp_hal::rng::{Trng, TrngSource};
+use esp_hal::sha::ShaBackend;
 use esp_hal::timer::timg::TimerGroup;
 use esp_storage::FlashStorage;
-use log::info;
-use postcard::fixint::be::deserialize;
-use postcard::{from_bytes, take_from_bytes, to_vec};
-use serde::{Deserialize, Serialize};
+use log::{error, info};
 
 // This creates a default app-descriptor required by the esp-idf bootloader.
 // For more information see: <https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/app_image_format.html#application-description>
 esp_bootloader_esp_idf::esp_app_desc!();
-
-#[derive(Serialize, Deserialize)]
-struct StorageStructure {
-    private_key: [u8; 32],
-}
-
-impl Debug for StorageStructure {
-    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
-        write!(f, "StorageStructure: {{ private_key: *** }}")
-    }
-}
 
 #[allow(
     clippy::large_stack_frames,
@@ -69,6 +59,16 @@ async fn main(spawner: Spawner) -> ! {
     let mut flash = FlashStorage::new(peripherals.FLASH);
     info!("Initialized storage driver");
 
+    let _trng_source = TrngSource::new(peripherals.RNG, peripherals.ADC1);
+    let trng = Trng::try_new().unwrap();
+    // TODO: Make sure we have enough entropy at this point.
+    //  We might wanna wait 2 secs if we don't (provided the ADC pushes entropy in the TRNG).
+    info!("Initialized rng driver");
+
+    let mut sha = ShaBackend::new(peripherals.SHA);
+    let _backend = sha.start();
+    info!("Initialized SHA driver");
+
     let timg0 = TimerGroup::new(peripherals.TIMG0);
     let sw_interrupt =
         esp_hal::interrupt::software::SoftwareInterruptControl::new(peripherals.SW_INTERRUPT);
@@ -76,12 +76,35 @@ async fn main(spawner: Spawner) -> ! {
 
     info!("Embassy initialized!");
 
-    let mut buffer: [u8; _] = [0; 128];
-    flash.read(0, &mut buffer).unwrap();
-    let deserialize_result = take_from_bytes::<StorageStructure>(&buffer);
-    if let Ok((storage_struct, _)) = deserialize_result {
-        info!("Read a StorageStruct: {:?}", storage_struct);
-    }
+    // Read structure from flash storage:
+    // If successful -> proceed using the existing key
+    // If failed/uninitialized -> generate a new key and write it to flash
+    let storage_struct = match storage::read_storage(&mut flash) {
+        Ok(storage_struct) => {
+            info!("Read a StorageStruct: {:?}", storage_struct);
+            storage_struct
+        }
+        Err(err) => {
+            error!("Failed to read storage: {:?}", err);
+            // TODO: Maybe we want to consider zeroizing this?
+            let mut sk = [0u8; 32];
+            trng.read(&mut sk);
+            let signing_key = SigningKey::from_bytes(&sk);
+            let storage_struct = storage::StorageStructure { signing_key };
+            storage::write_storage(&mut flash, &storage_struct).unwrap();
+            info!(
+                "Generated and wrote a new StorageStruct: {:?}",
+                &storage_struct
+            );
+
+            storage_struct
+        }
+    };
+
+    info!(
+        "Verifying Key: {:?}",
+        storage_struct.signing_key.verifying_key()
+    );
 
     // TODO: Spawn some tasks
     let _ = spawner;
