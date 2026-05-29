@@ -1,6 +1,5 @@
 use core::fmt::{Debug, Formatter};
 use core::ops::Deref;
-use ed25519_dalek::SigningKey;
 use embedded_storage::{ReadStorage, Storage};
 use esp_hal::sha::Sha256Context;
 use esp_storage::FlashStorage;
@@ -11,14 +10,14 @@ const UPPER_BOUND_SIZE: usize = 64;
 
 #[derive(Serialize, Deserialize)]
 pub struct StorageStructure {
-    pub signing_key: SigningKey,
+    pub secret_key_bytes: [u8; 32],
 }
 
 impl Debug for StorageStructure {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         let mut hasher = Sha256Context::new();
         let mut digest = [0u8; 32];
-        hasher.update(self.signing_key.as_bytes()).wait_blocking();
+        hasher.update(&self.secret_key_bytes).wait_blocking();
         hasher.finalize(&mut digest).wait_blocking();
 
         write!(

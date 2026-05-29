@@ -8,25 +8,35 @@
 #![deny(clippy::large_stack_frames)]
 
 use coin_toss::storage;
-use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use embassy_executor::Spawner;
 use embassy_sync::blocking_mutex::raw::NoopRawMutex;
 use embassy_sync::channel::{Channel, Receiver, Sender};
 use embassy_time::{Duration, Timer};
 use esp_backtrace as _;
 use esp_hal::clock::CpuClock;
-use esp_hal::rng::{Trng, TrngSource};
+use esp_hal::rng::{Rng, Trng, TrngSource};
 use esp_hal::sha::ShaBackend;
 use esp_hal::timer::timg::TimerGroup;
 use esp_storage::FlashStorage;
 use log::{error, info};
+use schnorrkel::{
+    ExpansionMode, Keypair, MiniSecretKey, PublicKey, signing_context,
+    vrf::{VRFInOut, VRFProof},
+};
 use static_cell::StaticCell;
 
 // This creates a default app-descriptor required by the esp-idf bootloader.
 // For more information see: <https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/app_image_format.html#application-description>
 esp_bootloader_esp_idf::esp_app_desc!();
 
-static CHANNEL: StaticCell<Channel<NoopRawMutex, Signature, 3>> = StaticCell::new();
+// Define the custom provider for getrandom v0.2
+fn esp32_getrandom(buf: &mut [u8]) -> Result<(), getrandom::Error> {
+    unsafe { Rng::new().read_into_raw(buf.as_mut_ptr(), buf.len()) };
+    Ok(())
+}
+getrandom::register_custom_getrandom!(esp32_getrandom);
+
+static CHANNEL: StaticCell<Channel<NoopRawMutex, (VRFInOut, VRFProof), 3>> = StaticCell::new();
 
 #[allow(
     clippy::large_stack_frames,
@@ -79,9 +89,6 @@ async fn main(spawner: Spawner) -> ! {
 
     info!("Embassy initialized!");
 
-    // Read structure from flash storage:
-    // If successful -> proceed using the existing key
-    // If failed/uninitialized -> generate a new key and write it to flash
     let storage_struct = match storage::read_storage(&mut flash) {
         Ok(storage_struct) => {
             info!("Read a StorageStruct: {:?}", storage_struct);
@@ -90,10 +97,9 @@ async fn main(spawner: Spawner) -> ! {
         Err(err) => {
             error!("Failed to read storage: {:?}", err);
             // TODO: Maybe we want to consider zeroizing this?
-            let mut sk = [0u8; 32];
-            trng.read(&mut sk);
-            let signing_key = SigningKey::from_bytes(&sk);
-            let storage_struct = storage::StorageStructure { signing_key };
+            let mut secret_key_bytes = [0u8; 32];
+            trng.read(&mut secret_key_bytes);
+            let storage_struct = storage::StorageStructure { secret_key_bytes };
             storage::write_storage(&mut flash, &storage_struct).unwrap();
             info!(
                 "Generated and wrote a new StorageStruct: {:?}",
@@ -104,14 +110,16 @@ async fn main(spawner: Spawner) -> ! {
         }
     };
 
-    let verifying_key = storage_struct.signing_key.verifying_key();
-    info!("Verifying Key: {:?}", &verifying_key);
+    let mini_sk = MiniSecretKey::from_bytes(&storage_struct.secret_key_bytes).unwrap();
+    let keypair = mini_sk.expand_to_keypair(ExpansionMode::Ed25519);
+    let public_key = keypair.public;
+    info!("Verifying Key: {:?}", &public_key);
 
     let channel = CHANNEL.init(Channel::new());
 
     // TODO: Spawn some tasks
-    let _ = spawner.spawn(signer(channel.sender(), storage_struct).unwrap());
-    let _ = spawner.spawn(verifier(channel.receiver(), verifying_key).unwrap());
+    let _ = spawner.spawn(prover(channel.sender(), keypair).unwrap());
+    let _ = spawner.spawn(verifier(channel.receiver(), public_key).unwrap());
 
     loop {
         Timer::after(Duration::from_secs(1)).await;
@@ -121,16 +129,14 @@ async fn main(spawner: Spawner) -> ! {
 }
 
 #[embassy_executor::task]
-async fn signer(
-    tx: Sender<'static, NoopRawMutex, Signature, 3>,
-    storage_structure: storage::StorageStructure,
-) -> ! {
-    let signing_key = storage_structure.signing_key;
+async fn prover(tx: Sender<'static, NoopRawMutex, (VRFInOut, VRFProof), 3>, keypair: Keypair) -> ! {
     let mut counter: usize = 0;
+    let ctx = signing_context(b"coin-toss-vrf");
 
     loop {
-        let signature = signing_key.sign(&counter.to_be_bytes());
-        tx.send(signature).await;
+        let transcript = ctx.bytes(&counter.to_be_bytes());
+        let (output, proof, _) = keypair.vrf_sign(transcript);
+        tx.send((output, proof)).await;
         counter += 1;
         Timer::after(Duration::from_secs(1)).await;
     }
@@ -138,20 +144,23 @@ async fn signer(
 
 #[embassy_executor::task]
 async fn verifier(
-    rx: Receiver<'static, NoopRawMutex, Signature, 3>,
-    verifying_key: VerifyingKey,
+    rx: Receiver<'static, NoopRawMutex, (VRFInOut, VRFProof), 3>,
+    public_key: PublicKey,
 ) -> ! {
-    let msg = "Hello, World!".as_bytes();
     let mut counter: usize = 0;
+    let ctx = signing_context(b"coin-toss-vrf");
 
     loop {
-        let signature = rx.receive().await;
-        info!(
-            "Signature verification: {}",
-            verifying_key
-                .verify(&counter.to_be_bytes(), &signature)
-                .is_ok()
-        );
+        let (vrf_inout, vrf_proof) = rx.receive().await;
+        let transcript = ctx.bytes(&counter.to_be_bytes());
+
+        let verified = public_key
+            .vrf_verify(transcript, &vrf_inout.to_preout(), &vrf_proof)
+            .map(|(inout, _)| inout == vrf_inout)
+            .is_ok();
+
+        info!("Signature verification: {}", verified);
+        info!("Verifiable Random Output: {:?}", vrf_inout.output);
         counter += 1;
     }
 }
