@@ -8,22 +8,25 @@
 #![deny(clippy::large_stack_frames)]
 
 use coin_toss::storage;
-use ed25519_dalek::SigningKey;
-use ed25519_dalek::ed25519::signature::Keypair;
+use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use embassy_executor::Spawner;
+use embassy_sync::blocking_mutex::raw::NoopRawMutex;
+use embassy_sync::channel::{Channel, Receiver, Sender};
 use embassy_time::{Duration, Timer};
 use esp_backtrace as _;
-use esp_bootloader_esp_idf::partitions::Error::StorageError;
 use esp_hal::clock::CpuClock;
 use esp_hal::rng::{Trng, TrngSource};
 use esp_hal::sha::ShaBackend;
 use esp_hal::timer::timg::TimerGroup;
 use esp_storage::FlashStorage;
 use log::{error, info};
+use static_cell::StaticCell;
 
 // This creates a default app-descriptor required by the esp-idf bootloader.
 // For more information see: <https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/app_image_format.html#application-description>
 esp_bootloader_esp_idf::esp_app_desc!();
+
+static CHANNEL: StaticCell<Channel<NoopRawMutex, Signature, 3>> = StaticCell::new();
 
 #[allow(
     clippy::large_stack_frames,
@@ -101,17 +104,54 @@ async fn main(spawner: Spawner) -> ! {
         }
     };
 
-    info!(
-        "Verifying Key: {:?}",
-        storage_struct.signing_key.verifying_key()
-    );
+    let verifying_key = storage_struct.signing_key.verifying_key();
+    info!("Verifying Key: {:?}", &verifying_key);
+
+    let channel = CHANNEL.init(Channel::new());
 
     // TODO: Spawn some tasks
-    let _ = spawner;
+    let _ = spawner.spawn(signer(channel.sender(), storage_struct).unwrap());
+    let _ = spawner.spawn(verifier(channel.receiver(), verifying_key).unwrap());
 
     loop {
         Timer::after(Duration::from_secs(1)).await;
     }
 
     // for inspiration have a look at the examples at https://github.com/esp-rs/esp-hal/tree/esp-hal-v1.1.0/examples
+}
+
+#[embassy_executor::task]
+async fn signer(
+    tx: Sender<'static, NoopRawMutex, Signature, 3>,
+    storage_structure: storage::StorageStructure,
+) -> ! {
+    let signing_key = storage_structure.signing_key;
+    let mut counter: usize = 0;
+
+    loop {
+        let signature = signing_key.sign(&counter.to_be_bytes());
+        tx.send(signature).await;
+        counter += 1;
+        Timer::after(Duration::from_secs(1)).await;
+    }
+}
+
+#[embassy_executor::task]
+async fn verifier(
+    rx: Receiver<'static, NoopRawMutex, Signature, 3>,
+    verifying_key: VerifyingKey,
+) -> ! {
+    let msg = "Hello, World!".as_bytes();
+    let mut counter: usize = 0;
+
+    loop {
+        let signature = rx.receive().await;
+        info!(
+            "Signature verification: {}",
+            verifying_key
+                .verify(&counter.to_be_bytes(), &signature)
+                .is_ok()
+        );
+        counter += 1;
+    }
 }
