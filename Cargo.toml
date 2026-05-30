@@ -9,21 +9,53 @@ name = "coin-toss"
 path = "./src/bin/main.rs"
 
 [dependencies]
-esp-hal = { version = "~1.1.0", features = ["esp32", "log-04", "unstable"] }
+esp-hal = { version = "~1.1.0", features = ["esp32", "defmt", "unstable"] }
 
-esp-rtos = { version = "0.3.0", features = ["embassy", "esp32", "log-04"] }
+esp-rtos = { version = "0.3.0", features = ["embassy", "esp32", "defmt",
+  "esp-alloc",
+  "esp-radio",] }
 
-esp-bootloader-esp-idf = { version = "0.5.0", features = ["esp32", "log-04"] }
-log                    = "0.4.27"
+defmt                  = "1.0.1"
+esp-bootloader-esp-idf = { version = "0.5.0", features = ["defmt", "esp32"] }
 
-embassy-executor = { version = "0.10.0", features = ["log"] }
-embassy-time = { version = "0.5.0", features = ["log"] }
+embassy-net = { version = "0.9.1", features = [
+  "dhcpv4",
+  "medium-ethernet",
+  "tcp",
+  "udp",
+] }
+embedded-io = { version = "0.7.1", features = ["defmt"] }
+embedded-io-async = { version = "0.7.0", features = ["defmt"] }
+esp-alloc = { version = "0.10.0", features = ["defmt"] }
 esp-backtrace = { version = "0.19.0", features = [
+  "defmt",
   "esp32",
   "panic-handler",
-  "println",
 ] }
-esp-println = { version = "0.17.0", features = ["esp32", "log-04"] }
+esp-println = { version = "0.17.0", features = ["defmt-espflash", "esp32"] }
+
+embassy-executor = { version = "0.10.0", features = ["defmt"] }
+embassy-time = { version = "0.5.0", features = ["defmt"] }
+esp-radio = { version = "0.18.0", features = [
+  "defmt",
+  "esp-alloc",
+  "esp32",
+  "unstable",
+  "wifi",
+] }
+smoltcp = { version = "0.13.0", default-features = false, features = [
+  "defmt",
+  "medium-ethernet",
+  "multicast",
+  "proto-dhcpv4",
+  "proto-dns",
+  "proto-ipv4",
+  "socket-dns",
+  "socket-icmp",
+  "socket-raw",
+  "socket-tcp",
+  "socket-udp",
+] }
 
 critical-section = "1.2.0"
 static_cell      = "2.1.1"

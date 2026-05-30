@@ -8,6 +8,7 @@
 #![deny(clippy::large_stack_frames)]
 
 use coin_toss::storage;
+use defmt::{error, info};
 use embassy_executor::Spawner;
 use embassy_sync::blocking_mutex::raw::NoopRawMutex;
 use embassy_sync::channel::{Channel, Receiver, Sender};
@@ -17,13 +18,15 @@ use esp_hal::clock::CpuClock;
 use esp_hal::rng::{Rng, Trng, TrngSource};
 use esp_hal::sha::ShaBackend;
 use esp_hal::timer::timg::TimerGroup;
+use esp_println as _;
 use esp_storage::FlashStorage;
-use log::{error, info};
 use schnorrkel::{
     ExpansionMode, Keypair, MiniSecretKey, PublicKey, signing_context,
     vrf::{VRFInOut, VRFProof},
 };
 use static_cell::StaticCell;
+
+extern crate alloc;
 
 // This creates a default app-descriptor required by the esp-idf bootloader.
 // For more information see: <https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/app_image_format.html#application-description>
@@ -46,11 +49,12 @@ static CHANNEL: StaticCell<Channel<NoopRawMutex, (VRFInOut, VRFProof), 3>> = Sta
 async fn main(spawner: Spawner) -> ! {
     // generator version: 1.3.0
     // generator parameters: --chip esp32 -o esp32-wroom-32 -o esp-backtrace -o log -o unstable-hal -o embassy -o esp
-
-    esp_println::logger::init_logger_from_env();
+    // THE PREVIOUS IS INVALID.
 
     let config = esp_hal::Config::default().with_cpu_clock(CpuClock::max());
     let peripherals = esp_hal::init(config);
+
+    esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: 98768);
 
     // The following pins are used to bootstrap the chip. They are available
     // for use, but check the datasheet of the module for more information on them.
@@ -91,11 +95,14 @@ async fn main(spawner: Spawner) -> ! {
 
     let storage_struct = match storage::read_storage(&mut flash) {
         Ok(storage_struct) => {
-            info!("Read a StorageStruct: {:?}", storage_struct);
+            info!(
+                "Read a StorageStruct: {:?}",
+                defmt::Debug2Format(&storage_struct)
+            );
             storage_struct
         }
         Err(err) => {
-            error!("Failed to read storage: {:?}", err);
+            error!("Failed to read storage: {:?}", defmt::Debug2Format(&err));
             // TODO: Maybe we want to consider zeroizing this?
             let mut secret_key_bytes = [0u8; 32];
             trng.read(&mut secret_key_bytes);
@@ -103,7 +110,7 @@ async fn main(spawner: Spawner) -> ! {
             storage::write_storage(&mut flash, &storage_struct).unwrap();
             info!(
                 "Generated and wrote a new StorageStruct: {:?}",
-                &storage_struct
+                defmt::Debug2Format(&storage_struct)
             );
 
             storage_struct
@@ -113,7 +120,11 @@ async fn main(spawner: Spawner) -> ! {
     let mini_sk = MiniSecretKey::from_bytes(&storage_struct.secret_key_bytes).unwrap();
     let keypair = mini_sk.expand_to_keypair(ExpansionMode::Ed25519);
     let public_key = keypair.public;
-    info!("Verifying Key: {:?}", &public_key);
+    info!("Verifying Key: {:?}", defmt::Debug2Format(&public_key));
+
+    let (mut _wifi_controller, _interfaces) =
+        esp_radio::wifi::new(peripherals.WIFI, Default::default())
+            .expect("Failed to initialize Wi-Fi controller");
 
     let channel = CHANNEL.init(Channel::new());
 
@@ -160,7 +171,10 @@ async fn verifier(
             .is_ok();
 
         info!("Signature verification: {}", verified);
-        info!("Verifiable Random Output: {:?}", vrf_inout.output);
+        info!(
+            "Verifiable Random Output: {:?}",
+            defmt::Debug2Format(&vrf_inout.output)
+        );
         counter += 1;
     }
 }
