@@ -8,8 +8,10 @@
 #![deny(clippy::large_stack_frames)]
 
 use coin_toss::storage;
-use defmt::{error, info};
+use defmt::{debug, error, info};
 use embassy_executor::Spawner;
+use embassy_net::StackResources;
+use embassy_net::{Runner, tcp::client::TcpClientState};
 use embassy_sync::blocking_mutex::raw::NoopRawMutex;
 use embassy_sync::channel::{Channel, Receiver, Sender};
 use embassy_time::{Duration, Timer};
@@ -19,6 +21,9 @@ use esp_hal::rng::{Rng, Trng, TrngSource};
 use esp_hal::sha::ShaBackend;
 use esp_hal::timer::timg::TimerGroup;
 use esp_println as _;
+use esp_radio::wifi::{
+    Config, ControllerConfig, Interface, WifiController, scan::ScanConfig, sta::StationConfig,
+};
 use esp_storage::FlashStorage;
 use schnorrkel::{
     ExpansionMode, Keypair, MiniSecretKey, PublicKey, signing_context,
@@ -40,6 +45,10 @@ fn esp32_getrandom(buf: &mut [u8]) -> Result<(), getrandom::Error> {
 getrandom::register_custom_getrandom!(esp32_getrandom);
 
 static CHANNEL: StaticCell<Channel<NoopRawMutex, (VRFInOut, VRFProof), 3>> = StaticCell::new();
+static STACK_RESOURCES: StaticCell<StackResources<3>> = StaticCell::new();
+
+const SSID: &str = env!("SSID");
+const PASSWORD: &str = env!("PASSWORD");
 
 #[allow(
     clippy::large_stack_frames,
@@ -54,7 +63,8 @@ async fn main(spawner: Spawner) -> ! {
     let config = esp_hal::Config::default().with_cpu_clock(CpuClock::max());
     let peripherals = esp_hal::init(config);
 
-    esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: 98768);
+    esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: 64 * 1024);
+    esp_alloc::heap_allocator!(size: 32 * 1024);
 
     // The following pins are used to bootstrap the chip. They are available
     // for use, but check the datasheet of the module for more information on them.
@@ -122,9 +132,47 @@ async fn main(spawner: Spawner) -> ! {
     let public_key = keypair.public;
     info!("Verifying Key: {:?}", defmt::Debug2Format(&public_key));
 
-    let (mut _wifi_controller, _interfaces) =
-        esp_radio::wifi::new(peripherals.WIFI, Default::default())
-            .expect("Failed to initialize Wi-Fi controller");
+    let station_config = Config::Station(
+        StationConfig::default()
+            .with_ssid(SSID)
+            .with_password(PASSWORD.into()),
+    );
+
+    info!("Starting wi-fi");
+    let (mut controller, interfaces) = esp_radio::wifi::new(
+        peripherals.WIFI,
+        ControllerConfig::default().with_initial_config(station_config),
+    )
+    .expect("Failed to initialize Wi-Fi controller");
+
+    let wifi_interface = interfaces.station;
+
+    let config = embassy_net::Config::dhcpv4(Default::default());
+
+    let seed = (trng.random() as u64) << 32 | trng.random() as u64;
+
+    let (stack, runner) = embassy_net::new(
+        wifi_interface,
+        config,
+        STACK_RESOURCES.init(StackResources::<3>::new()),
+        seed,
+    );
+
+    info!("Scan wi-fi");
+    let scan_config = ScanConfig::default().with_max(10);
+    let result = controller.scan_async(&scan_config).await.unwrap();
+    for ap in result {
+        info!("{:?}", defmt::Debug2Format(&ap))
+    }
+
+    spawner.spawn(connection(controller).unwrap());
+    spawner.spawn(net_task(runner).unwrap());
+
+    stack.wait_config_up().await;
+
+    if let Some(config) = stack.config_v4() {
+        info!("Got IP: {}", config.address);
+    }
 
     let channel = CHANNEL.init(Channel::new());
 
@@ -177,4 +225,33 @@ async fn verifier(
         );
         counter += 1;
     }
+}
+
+#[embassy_executor::task]
+async fn connection(mut controller: WifiController<'static>) {
+    info!("start connection task");
+
+    loop {
+        info!("About to connect...");
+
+        match controller.connect_async().await {
+            Ok(info) => {
+                info!("Wifi connected to {:?}", info);
+
+                // wait until we're no longer connected
+                let info = controller.wait_for_disconnect_async().await.ok();
+                info!("Disconnected: {:?}", info);
+            }
+            Err(e) => {
+                info!("Failed to connect to wifi: {:?}", e);
+            }
+        }
+
+        Timer::after(Duration::from_millis(5000)).await
+    }
+}
+
+#[embassy_executor::task]
+async fn net_task(mut runner: Runner<'static, Interface<'static>>) {
+    runner.run().await
 }
