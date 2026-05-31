@@ -6,6 +6,7 @@
     holding buffers for the duration of a data transfer."
 )]
 #![deny(clippy::large_stack_frames)]
+#![feature(impl_trait_in_assoc_type)]
 
 use coin_toss::storage;
 use defmt::{debug, error, info};
@@ -30,6 +31,7 @@ use schnorrkel::{
     vrf::{VRFInOut, VRFProof},
 };
 use static_cell::StaticCell;
+use picoserve::{make_static, routing::get, AppBuilder, AppRouter, Router};
 
 extern crate alloc;
 
@@ -45,7 +47,7 @@ fn esp32_getrandom(buf: &mut [u8]) -> Result<(), getrandom::Error> {
 getrandom::register_custom_getrandom!(esp32_getrandom);
 
 static CHANNEL: StaticCell<Channel<NoopRawMutex, (VRFInOut, VRFProof), 3>> = StaticCell::new();
-static STACK_RESOURCES: StaticCell<StackResources<3>> = StaticCell::new();
+static STACK_RESOURCES: StaticCell<StackResources<9>> = StaticCell::new();
 
 const SSID: &str = env!("SSID");
 const PASSWORD: &str = env!("PASSWORD");
@@ -154,7 +156,7 @@ async fn main(spawner: Spawner) -> ! {
     let (stack, runner) = embassy_net::new(
         wifi_interface,
         config,
-        STACK_RESOURCES.init(StackResources::<3>::new()),
+        STACK_RESOURCES.init(StackResources::<9>::new()),
         seed,
     );
 
@@ -174,11 +176,11 @@ async fn main(spawner: Spawner) -> ! {
         info!("Got IP: {}", config.address);
     }
 
-    let channel = CHANNEL.init(Channel::new());
+    let app = make_static!(AppRouter<AppProps>, AppProps.build_app());
 
-    // TODO: Spawn some tasks
-    let _ = spawner.spawn(prover(channel.sender(), keypair).unwrap());
-    let _ = spawner.spawn(verifier(channel.receiver(), public_key).unwrap());
+    for task_id in 0..WEB_TASK_POOL_SIZE {
+        spawner.spawn(web_task(task_id, stack, app).unwrap());
+    }
 
     loop {
         Timer::after(Duration::from_secs(1)).await;
@@ -254,4 +256,34 @@ async fn connection(mut controller: WifiController<'static>) {
 #[embassy_executor::task]
 async fn net_task(mut runner: Runner<'static, Interface<'static>>) {
     runner.run().await
+}
+
+struct AppProps;
+
+impl AppBuilder for AppProps {
+    type PathRouter = impl picoserve::routing::PathRouter;
+
+    fn build_app(self) -> Router<Self::PathRouter> {
+        Router::new().route("/", get(|| async move { "Hello, world" }))
+    }
+}
+
+static CONFIG: picoserve::Config = picoserve::Config::const_default().keep_connection_alive();
+const WEB_TASK_POOL_SIZE: usize = 8;
+
+#[embassy_executor::task(pool_size = WEB_TASK_POOL_SIZE)]
+async fn web_task(
+    task_id: usize,
+    stack: embassy_net::Stack<'static>,
+    app: &'static AppRouter<AppProps>,
+) -> ! {
+    let port = 80;
+    let mut tcp_rx_buffer = [0; 1024];
+    let mut tcp_tx_buffer = [0; 1024];
+    let mut http_buffer = [0; 2048];
+
+    picoserve::Server::new(app, &CONFIG, &mut http_buffer)
+        .listen_and_serve(task_id, stack, port, &mut tcp_rx_buffer, &mut tcp_tx_buffer)
+        .await
+        .into_never()
 }
