@@ -1,42 +1,389 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>ESP32 Verifiable Random Function (VRF)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32 Cryptographic VRF Dashboard</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+        :root {
+            --bg-color: #0b0c13;
+            --card-bg: rgba(22, 24, 43, 0.45);
+            --border-color: rgba(255, 255, 255, 0.07);
+            --accent-primary: #6366f1; /* Indigo */
+            --accent-secondary: #a855f7; /* Purple */
+            --text-primary: #f3f4f6;
+            --text-secondary: #9ca3af;
+            --success: #10b981;
+            --danger: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            font-family: 'Outfit', sans-serif;
+            min-height: 100-vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem 1rem;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* Animated Ambient background lights */
+        .ambient-orb {
+            position: absolute;
+            width: 450px;
+            height: 450px;
+            border-radius: 50%;
+            filter: blur(120px);
+            z-index: -1;
+            opacity: 0.15;
+            animation: drift 20s infinite alternate ease-in-out;
+        }
+
+        .orb-1 {
+            background: var(--accent-primary);
+            top: -100px;
+            left: -100px;
+        }
+
+        .orb-2 {
+            background: var(--accent-secondary);
+            bottom: -150px;
+            right: -100px;
+            animation-delay: -10s;
+        }
+
+        @keyframes drift {
+            0% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(50px, 40px) scale(1.1); }
+            100% { transform: translate(-20px, -30px) scale(0.95); }
+        }
+
+        /* Glassmorphic Container */
+        .dashboard-container {
+            width: 100%;
+            max-width: 700px;
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border-color);
+            border-radius: 24px;
+            padding: 2.5rem;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+            animation: fadeIn 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2.5rem;
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #ffffff 30%, #a5b4fc 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+            letter-spacing: -0.5px;
+        }
+
+        .subtitle {
+            font-size: 0.95rem;
+            color: var(--text-secondary);
+        }
+
+        /* Info Card */
+        .info-panel {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 1.25rem;
+            margin-bottom: 2rem;
+            position: relative;
+        }
+
+        .panel-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+        }
+
+        .key-display {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+
+        .hex-string {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            color: #818cf8;
+            word-break: break-all;
+            background: rgba(0, 0, 0, 0.25);
+            padding: 0.75rem 1rem;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            flex-grow: 1;
+        }
+
+        .btn-copy {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            padding: 0.5rem;
+            border-radius: 8px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-copy:hover {
+            color: var(--text-primary);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .btn-copy:active {
+            transform: scale(0.95);
+        }
+
+        /* Form Controls */
+        .form-group {
+            margin-bottom: 2rem;
+        }
+
+        label {
+            display: block;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 0.75rem;
+        }
+
+        .input-wrapper {
+            display: flex;
+            gap: 0.75rem;
+        }
+
+        input[type="text"] {
+            flex-grow: 1;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 1rem;
+            padding: 0.85rem 1.25rem;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        input[type="text"]:focus {
+            border-color: rgba(99, 102, 241, 0.6);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+            outline: none;
+            background: rgba(0, 0, 0, 0.35);
+        }
+
+        button.btn-submit {
+            background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
+            border: none;
+            border-radius: 14px;
+            color: #ffffff;
+            font-family: inherit;
+            font-size: 0.95rem;
+            font-weight: 600;
+            padding: 0.85rem 1.75rem;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            white-space: nowrap;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
+        }
+
+        button.btn-submit:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4);
+        }
+
+        button.btn-submit:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        button.btn-submit:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        /* Output & Verification Section */
+        .results-panel {
+            background: rgba(0, 0, 0, 0.15);
+            border: 1px solid var(--border-color);
+            border-radius: 18px;
+            padding: 1.75rem;
+            margin-top: 2rem;
+        }
+
+        .result-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .result-group:last-of-type {
+            margin-bottom: 1.75rem;
+        }
+
+        /* Status Banner */
+        .status-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.75rem;
+            padding: 1rem;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border-color);
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .status-text {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        /* Utility classes for status states */
+        .status-loading {
+            border-color: rgba(255, 255, 255, 0.1);
+            color: var(--text-secondary);
+        }
+
+        .status-verified {
+            background: rgba(16, 185, 129, 0.05);
+            border-color: rgba(16, 185, 129, 0.25);
+            color: var(--success);
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.05);
+        }
+
+        .status-failed {
+            background: rgba(239, 68, 68, 0.05);
+            border-color: rgba(239, 68, 68, 0.25);
+            color: var(--danger);
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.05);
+        }
+
+        /* Spinner */
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-top: 2px solid var(--accent-primary);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
 </head>
 <body>
-    <h1>ESP32 Verifiable Random Function (VRF)</h1>
-    
-    <div>
-        <h3>Device Public Key</h3>
-        <p id="public-key-status">Fetching public key...</p>
-        <code id="public-key-hex"></code>
-    </div>
-    
-    <hr>
-    
-    <div>
-        <h3>Generate Verifiable Randomness</h3>
-        <label for="vrf-input">Input string to sign:</label>
-        <input type="text" id="vrf-input" value="test input">
-        <button id="submit-btn" onclick="requestRandomness()" disabled>Request Randomness</button>
-    </div>
-    
-    <hr>
-    
-    <div>
-        <h3>Response & Local Verification</h3>
-        <p><strong>VRF Output (Hex):</strong></p>
-        <code id="vrf-output">N/A</code>
-        <p><strong>VRF Proof (Hex):</strong></p>
-        <code id="vrf-proof">N/A</code>
-        <p><strong>Verification Status (Processed in Browser via WASM):</strong></p>
-        <h2 id="verification-status">WASM loading...</h2>
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+
+    <div class="dashboard-container">
+        <header>
+            <h1>Cryptographic VRF Tool</h1>
+            <div class="subtitle">Secure on-demand Verifiable Randomness served from ESP32</div>
+        </header>
+
+        <!-- Public Key display -->
+        <div class="info-panel">
+            <div class="panel-label">Device Public Key (sr25519)</div>
+            <div class="key-display">
+                <code class="hex-string" id="public-key-hex">Fetching public key...</code>
+                <button class="btn-copy" onclick="copyText('public-key-hex')" title="Copy Public Key">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Input Field -->
+        <div class="form-group">
+            <label for="vrf-input">Input Data / Seed String</label>
+            <div class="input-wrapper">
+                <input type="text" id="vrf-input" value="RNG Seed 2026" placeholder="Type custom input to sign...">
+                <button class="btn-submit" id="submit-btn" onclick="requestRandomness()" disabled>Generate Randomness</button>
+            </div>
+        </div>
+
+        <!-- Output display -->
+        <div class="results-panel">
+            <div class="result-group">
+                <div class="panel-label">VRF Output (Point Hash)</div>
+                <div class="key-display">
+                    <code class="hex-string" id="vrf-output">Waiting for generation...</code>
+                    <button class="btn-copy" onclick="copyText('vrf-output')" title="Copy Output">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                    </button>
+                </div>
+            </div>
+
+            <div class="result-group">
+                <div class="panel-label">VRF DLEQ Proof</div>
+                <div class="key-display">
+                    <code class="hex-string" id="vrf-proof">Waiting for generation...</code>
+                    <button class="btn-copy" onclick="copyText('vrf-proof')" title="Copy Proof">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Verification banner -->
+            <div class="status-container status-loading" id="status-banner">
+                <div class="spinner" id="status-icon-spinner"></div>
+                <span id="status-icon-check" style="display: none;">✔</span>
+                <span id="status-icon-cross" style="display: none;">❌</span>
+                <span class="status-text" id="status-message">Initializing WebAssembly verifier...</span>
+            </div>
+        </div>
     </div>
 
     <script>
         let wasmInstance = null;
         let publicKeyHex = "";
+
+        // Copy functionality
+        function copyText(elementId) {
+            const text = document.getElementById(elementId).innerText;
+            if (text.startsWith("Fetching") || text.startsWith("Waiting")) return;
+            
+            navigator.clipboard.writeText(text).then(() => {
+                alert("Copied to clipboard!");
+            }).catch(err => {
+                console.error("Copy failed", err);
+            });
+        }
 
         // Hex conversions
         function hexToBytes(hex) {
@@ -47,37 +394,62 @@
             return bytes;
         }
 
-        // Initialize Public Key and WASM
+        // Update status banner styling and text
+        function setStatus(state, message) {
+            const banner = document.getElementById('status-banner');
+            const spinner = document.getElementById('status-icon-spinner');
+            const check = document.getElementById('status-icon-check');
+            const cross = document.getElementById('status-icon-cross');
+            const messageEl = document.getElementById('status-message');
+
+            banner.className = 'status-container';
+            spinner.style.display = 'none';
+            check.style.display = 'none';
+            cross.style.display = 'none';
+
+            messageEl.innerText = message;
+
+            if (state === 'loading') {
+                banner.classList.add('status-loading');
+                spinner.style.display = 'block';
+            } else if (state === 'verified') {
+                banner.classList.add('status-verified');
+                check.style.display = 'inline';
+            } else if (state === 'failed') {
+                banner.classList.add('status-failed');
+                cross.style.display = 'inline';
+            }
+        }
+
+        // Init PK and WASM
         async function init() {
             try {
                 // 1. Fetch Public Key
                 const pkRes = await fetch('/api/public-key');
                 const pkData = await pkRes.json();
                 publicKeyHex = pkData.public_key;
-                document.getElementById('public-key-status').innerText = "Loaded:";
                 document.getElementById('public-key-hex').innerText = publicKeyHex;
 
-                // 2. Fetch and Instantiate WASM verifier
+                // 2. Fetch WASM verifier bytes
                 const wasmRes = await fetch('/schnorrkel_verifier.wasm');
                 const wasmBytes = await wasmRes.arrayBuffer();
                 const results = await WebAssembly.instantiate(wasmBytes, {});
                 wasmInstance = results.instance;
 
-                document.getElementById('verification-status').innerText = "Ready to verify locally.";
+                setStatus('loading', 'Verifier loaded. Ready to generate and verify.');
                 document.getElementById('submit-btn').disabled = false;
             } catch (err) {
-                console.error("Initialization failed:", err);
-                document.getElementById('verification-status').innerText = "Error: " + err.message;
+                console.error("Init failed:", err);
+                setStatus('failed', "Initialization error: " + err.message);
             }
         }
 
         async function requestRandomness() {
             const inputVal = document.getElementById('vrf-input').value;
             const submitBtn = document.getElementById('submit-btn');
-            const statusEl = document.getElementById('verification-status');
             
             submitBtn.disabled = true;
-            statusEl.innerText = "Requesting VRF signature from ESP32...";
+            setStatus('loading', "Querying VRF values from ESP32...");
             
             try {
                 // Request signature on demand
@@ -87,18 +459,22 @@
                 document.getElementById('vrf-output').innerText = data.output;
                 document.getElementById('vrf-proof').innerText = data.proof;
                 
-                // Perform local validation using the WebAssembly instance
-                statusEl.innerText = "Verifying locally via WebAssembly...";
+                // Verify using local WebAssembly compilation
+                setStatus('loading', "Cryptographically verifying VRF proof locally...");
+                
+                // Delay slightly for visual feedback on local verification step
+                await new Promise(r => setTimeout(r, 400));
+                
                 const verified = verifyLocally(inputVal, data.output, data.proof);
                 
                 if (verified) {
-                    statusEl.innerHTML = "<span style='color: green;'>✔ VERIFIED VALID!</span> (Randomness is authentic and generated by this device)";
+                    setStatus('verified', "Local WASM Verification: Validated Cryptographically Secure");
                 } else {
-                    statusEl.innerHTML = "<span style='color: red;'>❌ VERIFICATION FAILED!</span> (Randomness or proof does not match)";
+                    setStatus('failed', "Local WASM Verification: Failed! Signature/Proof Mismatch");
                 }
             } catch (err) {
                 console.error(err);
-                statusEl.innerText = "Error during VRF process: " + err.message;
+                setStatus('failed', "Network/VRF Error: " + err.message);
             } finally {
                 submitBtn.disabled = false;
             }
@@ -106,40 +482,37 @@
 
         function verifyLocally(input, outputHex, proofHex) {
             if (!wasmInstance) {
-                throw new Error("WASM not loaded");
+                throw new Error("Verifier not loaded");
             }
             
             const exports = wasmInstance.exports;
             const memory = exports.memory;
             
-            // Get memory pointers
             const pkPtr = exports.get_pk_ptr();
             const outputPtr = exports.get_output_ptr();
             const proofPtr = exports.get_proof_ptr();
             const inputPtr = exports.get_input_ptr();
             
-            // Convert to byte arrays
             const pkBytes = hexToBytes(publicKeyHex);
             const outputBytes = hexToBytes(outputHex);
             const proofBytes = hexToBytes(proofHex);
             const inputBytes = new TextEncoder().encode(input);
             
             if (inputBytes.length > 512) {
-                throw new Error("Input string too long (maximum 512 bytes)");
+                throw new Error("Input payload size exceeds 512 bytes limit");
             }
             
-            // Write bytes into WebAssembly memory
+            // Set values in WASM Memory
             new Uint8Array(memory.buffer, pkPtr, 32).set(pkBytes);
             new Uint8Array(memory.buffer, outputPtr, 32).set(outputBytes);
             new Uint8Array(memory.buffer, proofPtr, 64).set(proofBytes);
             new Uint8Array(memory.buffer, inputPtr, inputBytes.length).set(inputBytes);
             
-            // Run the WASM verification function
+            // Call WASM function
             const result = exports.verify_vrf(inputBytes.length);
             return result === 1;
         }
 
-        // Start initialization
         init();
     </script>
 </body>
