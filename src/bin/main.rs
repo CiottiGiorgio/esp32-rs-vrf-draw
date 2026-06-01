@@ -15,7 +15,7 @@ use embassy_time::{Duration, Timer};
 use esp_backtrace as _;
 use esp_hal::{
     clock::CpuClock,
-    rng::{Rng, Trng, TrngSource},
+    rng::{Trng, TrngSource},
     sha::ShaBackend,
     timer::timg::TimerGroup,
 };
@@ -31,7 +31,8 @@ esp_bootloader_esp_idf::esp_app_desc!();
 
 // Define the custom provider for getrandom v0.2
 fn esp32_getrandom(buf: &mut [u8]) -> Result<(), getrandom::Error> {
-    unsafe { Rng::new().read_into_raw(buf.as_mut_ptr(), buf.len()) };
+    let trng = Trng::try_new().expect("TRNG hardware source is not initialized!");
+    trng.read(buf);
     Ok(())
 }
 getrandom::register_custom_getrandom!(esp32_getrandom);
