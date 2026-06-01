@@ -5,3 +5,4 @@ extern crate alloc;
 
 pub mod storage;
 pub mod web;
+pub mod wifi;
