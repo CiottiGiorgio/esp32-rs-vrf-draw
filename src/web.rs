@@ -10,16 +10,6 @@ struct RandomnessQuery {
     input: alloc::string::String,
 }
 
-fn bytes_to_hex(bytes: &[u8]) -> alloc::string::String {
-    let mut s = alloc::string::String::with_capacity(bytes.len() * 2);
-    const CHARS: &[u8] = b"0123456789abcdef";
-    for &b in bytes {
-        s.push(CHARS[(b >> 4) as usize] as char);
-        s.push(CHARS[(b & 0xf) as usize] as char);
-    }
-    s
-}
-
 struct AppState {
     public_key_hex: alloc::string::String,
     keypair: Keypair,
@@ -56,8 +46,10 @@ async fn serve_randomness(
     let transcript = ctx.bytes(query.input.as_bytes());
     let (inout, proof, _) = state.keypair.vrf_sign(transcript);
 
-    let output_hex = bytes_to_hex(&inout.to_preout().to_bytes());
-    let proof_hex = bytes_to_hex(&proof.to_bytes());
+    let bytes = &inout.to_preout().to_bytes();
+    let output_hex = hex::encode(bytes);
+    let bytes = &proof.to_bytes();
+    let proof_hex = hex::encode(bytes);
 
     let body = alloc::format!(r#"{{"output":"{}","proof":"{}"}}"#, output_hex, proof_hex);
     (("Content-Type", "application/json"), body)
@@ -104,7 +96,8 @@ pub fn start_web_server(
     static APP_STATE: StaticCell<AppState> = StaticCell::new();
 
     let public_key = keypair.public;
-    let public_key_hex = bytes_to_hex(&public_key.to_bytes());
+    let bytes = &public_key.to_bytes();
+    let public_key_hex = hex::encode(bytes);
 
     let state = APP_STATE.init(AppState {
         public_key_hex,
