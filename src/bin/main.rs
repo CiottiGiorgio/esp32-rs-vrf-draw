@@ -9,48 +9,26 @@
 #![feature(impl_trait_in_assoc_type)]
 
 use coin_toss::storage;
-use defmt::{debug, error, info};
+use defmt::{error, info};
 use embassy_executor::Spawner;
-use embassy_net::StackResources;
-use embassy_net::{Runner, tcp::client::TcpClientState};
-use embassy_sync::blocking_mutex::raw::NoopRawMutex;
-use embassy_sync::channel::{Channel, Receiver, Sender};
+use embassy_net::{Runner, StackResources};
 use embassy_time::{Duration, Timer};
 use esp_backtrace as _;
-use esp_hal::clock::CpuClock;
-use esp_hal::rng::{Rng, Trng, TrngSource};
-use esp_hal::sha::ShaBackend;
-use esp_hal::timer::timg::TimerGroup;
+use esp_hal::{
+    clock::CpuClock,
+    rng::{Rng, Trng, TrngSource},
+    sha::ShaBackend,
+    timer::timg::TimerGroup,
+};
 use esp_println as _;
 use esp_radio::wifi::{
     Config, ControllerConfig, Interface, WifiController, scan::ScanConfig, sta::StationConfig,
 };
 use esp_storage::FlashStorage;
-use schnorrkel::{
-    ExpansionMode, Keypair, MiniSecretKey, PublicKey, signing_context,
-    vrf::{VRFInOut, VRFProof},
-};
+use schnorrkel::{ExpansionMode, MiniSecretKey};
 use static_cell::StaticCell;
-use picoserve::{make_static, routing::get, AppBuilder, AppRouter, Router};
-use picoserve::extract::Query;
-use serde::Deserialize;
 
 extern crate alloc;
-
-#[derive(Deserialize)]
-struct RandomnessQuery {
-    input: alloc::string::String,
-}
-
-fn bytes_to_hex(bytes: &[u8]) -> alloc::string::String {
-    let mut s = alloc::string::String::with_capacity(bytes.len() * 2);
-    const CHARS: &[u8] = b"0123456789abcdef";
-    for &b in bytes {
-        s.push(CHARS[(b >> 4) as usize] as char);
-        s.push(CHARS[(b & 0xf) as usize] as char);
-    }
-    s
-}
 
 // This creates a default app-descriptor required by the esp-idf bootloader.
 // For more information see: <https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/app_image_format.html#application-description>
@@ -63,10 +41,7 @@ fn esp32_getrandom(buf: &mut [u8]) -> Result<(), getrandom::Error> {
 }
 getrandom::register_custom_getrandom!(esp32_getrandom);
 
-static CHANNEL: StaticCell<Channel<NoopRawMutex, (VRFInOut, VRFProof), 3>> = StaticCell::new();
 static STACK_RESOURCES: StaticCell<StackResources<12>> = StaticCell::new();
-static mut PUBLIC_KEY_HEX: Option<alloc::string::String> = None;
-static mut KEYPAIR: Option<Keypair> = None;
 
 const SSID: &str = env!("SSID");
 const PASSWORD: &str = env!("PASSWORD");
@@ -195,65 +170,13 @@ async fn main(spawner: Spawner) -> ! {
         info!("Got IP: {}", config.address);
     }
 
-    unsafe {
-        PUBLIC_KEY_HEX = Some(bytes_to_hex(&public_key.to_bytes()));
-        KEYPAIR = Some(keypair);
-    }
-
-    let app = make_static!(
-        AppRouter<AppProps>,
-        AppProps.build_app()
-    );
-
-    for task_id in 0..WEB_TASK_POOL_SIZE {
-        spawner.spawn(web_task(task_id, stack, app).unwrap());
-    }
+    coin_toss::web::start_web_server(spawner, stack, keypair);
 
     loop {
         Timer::after(Duration::from_secs(1)).await;
     }
 
     // for inspiration have a look at the examples at https://github.com/esp-rs/esp-hal/tree/esp-hal-v1.1.0/examples
-}
-
-#[embassy_executor::task]
-async fn prover(tx: Sender<'static, NoopRawMutex, (VRFInOut, VRFProof), 3>, keypair: Keypair) -> ! {
-    let mut counter: usize = 0;
-    let ctx = signing_context(b"coin-toss-vrf");
-
-    loop {
-        let transcript = ctx.bytes(&counter.to_be_bytes());
-        let (output, proof, _) = keypair.vrf_sign(transcript);
-        tx.send((output, proof)).await;
-        counter += 1;
-        Timer::after(Duration::from_secs(1)).await;
-    }
-}
-
-#[embassy_executor::task]
-async fn verifier(
-    rx: Receiver<'static, NoopRawMutex, (VRFInOut, VRFProof), 3>,
-    public_key: PublicKey,
-) -> ! {
-    let mut counter: usize = 0;
-    let ctx = signing_context(b"coin-toss-vrf");
-
-    loop {
-        let (vrf_inout, vrf_proof) = rx.receive().await;
-        let transcript = ctx.bytes(&counter.to_be_bytes());
-
-        let verified = public_key
-            .vrf_verify(transcript, &vrf_inout.to_preout(), &vrf_proof)
-            .map(|(inout, _)| inout == vrf_inout)
-            .is_ok();
-
-        info!("Signature verification: {}", verified);
-        info!(
-            "Verifiable Random Output: {:?}",
-            defmt::Debug2Format(&vrf_inout.output)
-        );
-        counter += 1;
-    }
 }
 
 #[embassy_executor::task]
@@ -283,72 +206,4 @@ async fn connection(mut controller: WifiController<'static>) {
 #[embassy_executor::task]
 async fn net_task(mut runner: Runner<'static, Interface<'static>>) {
     runner.run().await
-}
-
-struct AppProps;
-
-async fn serve_index() -> impl picoserve::response::IntoResponse {
-    let html = include_str!("index.html");
-    (("Content-Type", "text/html"), html)
-}
-
-async fn serve_wasm() -> impl picoserve::response::IntoResponse {
-    let wasm = include_bytes!("../../schnorrkel-verifier-wasm/target/wasm32-unknown-unknown/release/schnorrkel_verifier_wasm.wasm");
-    (("Content-Type", "application/wasm"), &wasm[..])
-}
-
-async fn serve_public_key() -> impl picoserve::response::IntoResponse {
-    let pk = unsafe { &*core::ptr::addr_of!(PUBLIC_KEY_HEX) };
-    let body = alloc::format!(r#"{{"public_key":"{}"}}"#, pk.as_ref().unwrap());
-    (("Content-Type", "application/json"), body)
-}
-
-async fn serve_randomness(Query(query): Query<RandomnessQuery>) -> impl picoserve::response::IntoResponse {
-    let keypair = unsafe { &*core::ptr::addr_of!(KEYPAIR) };
-    let keypair = keypair.as_ref().unwrap();
-    let ctx = signing_context(b"coin-toss-vrf");
-    let transcript = ctx.bytes(query.input.as_bytes());
-    let (inout, proof, _) = keypair.vrf_sign(transcript);
-
-    let output_hex = bytes_to_hex(&inout.to_preout().to_bytes());
-    let proof_hex = bytes_to_hex(&proof.to_bytes());
-
-    let body = alloc::format!(
-        r#"{{"output":"{}","proof":"{}"}}"#,
-        output_hex,
-        proof_hex
-    );
-    (("Content-Type", "application/json"), body)
-}
-
-impl AppBuilder for AppProps {
-    type PathRouter = impl picoserve::routing::PathRouter;
-
-    fn build_app(self) -> Router<Self::PathRouter> {
-        Router::new()
-            .route("/", get(serve_index))
-            .route("/schnorrkel_verifier.wasm", get(serve_wasm))
-            .route("/api/public-key", get(serve_public_key))
-            .route("/api/randomness", get(serve_randomness))
-    }
-}
-
-static CONFIG: picoserve::Config = picoserve::Config::const_default().keep_connection_alive();
-const WEB_TASK_POOL_SIZE: usize = 8;
-
-#[embassy_executor::task(pool_size = WEB_TASK_POOL_SIZE)]
-async fn web_task(
-    task_id: usize,
-    stack: embassy_net::Stack<'static>,
-    app: &'static AppRouter<AppProps>,
-) -> ! {
-    let port = 80;
-    let mut tcp_rx_buffer = [0; 1024];
-    let mut tcp_tx_buffer = [0; 1024];
-    let mut http_buffer = [0; 2048];
-
-    picoserve::Server::new(app, &CONFIG, &mut http_buffer)
-        .listen_and_serve(task_id, stack, port, &mut tcp_rx_buffer, &mut tcp_tx_buffer)
-        .await
-        .into_never()
 }
