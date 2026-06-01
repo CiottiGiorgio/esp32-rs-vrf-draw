@@ -1,13 +1,25 @@
 use embassy_executor::Spawner;
 use picoserve::extract::{Query, State};
+use picoserve::response::Json;
 use picoserve::{AppBuilder, AppRouter, Router, make_static, routing::get};
-use schnorrkel::{signing_context, Keypair};
-use serde::Deserialize;
+use schnorrkel::{Keypair, signing_context};
+use serde::{Deserialize, Serialize};
 use static_cell::StaticCell;
 
 #[derive(Deserialize)]
 struct RandomnessQuery {
     input: alloc::string::String,
+}
+
+#[derive(Serialize)]
+struct RandomnessResponse {
+    output: alloc::string::String,
+    proof: alloc::string::String,
+}
+
+#[derive(Serialize)]
+struct PublicKeyResponse {
+    public_key: alloc::string::String,
 }
 
 struct AppState {
@@ -31,28 +43,26 @@ async fn serve_wasm() -> impl picoserve::response::IntoResponse {
     (("Content-Type", "application/wasm"), &wasm[..])
 }
 
-async fn serve_public_key(
-    State(state): State<&'static AppState>,
-) -> impl picoserve::response::IntoResponse {
-    let body = alloc::format!(r#"{{"public_key":"{}"}}"#, state.public_key_hex);
-    (("Content-Type", "application/json"), body)
+async fn serve_public_key(State(state): State<&'static AppState>) -> Json<PublicKeyResponse> {
+    Json(PublicKeyResponse {
+        public_key: state.public_key_hex.clone(),
+    })
 }
 
 async fn serve_randomness(
     State(state): State<&'static AppState>,
     Query(query): Query<RandomnessQuery>,
-) -> impl picoserve::response::IntoResponse {
+) -> Json<RandomnessResponse> {
     let ctx = signing_context(b"coin-toss-vrf");
     let transcript = ctx.bytes(query.input.as_bytes());
     let (inout, proof, _) = state.keypair.vrf_sign(transcript);
 
     let bytes = &inout.to_preout().to_bytes();
-    let output_hex = hex::encode(bytes);
+    let output = hex::encode(bytes);
     let bytes = &proof.to_bytes();
-    let proof_hex = hex::encode(bytes);
+    let proof = hex::encode(bytes);
 
-    let body = alloc::format!(r#"{{"output":"{}","proof":"{}"}}"#, output_hex, proof_hex);
-    (("Content-Type", "application/json"), body)
+    Json(RandomnessResponse { output, proof })
 }
 
 impl AppBuilder for AppProps {
@@ -88,11 +98,7 @@ async fn web_task(
         .into_never()
 }
 
-pub fn start_web_server(
-    spawner: Spawner,
-    stack: embassy_net::Stack<'static>,
-    keypair: Keypair,
-) {
+pub fn start_web_server(spawner: Spawner, stack: embassy_net::Stack<'static>, keypair: Keypair) {
     static APP_STATE: StaticCell<AppState> = StaticCell::new();
 
     let public_key = keypair.public;
