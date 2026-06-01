@@ -85,9 +85,8 @@ pub async fn init_wifi(
 
     stack.wait_config_up().await;
 
-    if let Some(config) = stack.config_v4() {
-        info!("Got IP: {}", config.address);
-    }
+    let config = stack.config_v4().expect("DHCPv4 configuration went up but IPv4 config is missing!");
+    info!("Got IP: {}", config.address);
 
     stack
 }
