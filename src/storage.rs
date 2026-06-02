@@ -7,6 +7,7 @@ use postcard::{take_from_bytes, to_vec};
 use serde::{Deserialize, Serialize};
 
 const UPPER_BOUND_SIZE: usize = 64;
+const STORAGE_PARTITION_OFFSET: u32 = 0x110000;
 
 #[derive(Serialize, Deserialize)]
 pub struct StorageStructure {
@@ -46,7 +47,7 @@ pub enum StorageError {
 
 pub fn read_storage(flash: &mut FlashStorage) -> Result<StorageStructure, StorageError> {
     let mut buffer = [0u8; UPPER_BOUND_SIZE];
-    flash.read(0, &mut buffer).map_err(StorageError::Read)?;
+    flash.read(STORAGE_PARTITION_OFFSET, &mut buffer).map_err(StorageError::Read)?;
 
     // Check if the flash is completely uninitialized (e.g. all 0xFF)
     if buffer.iter().all(|&b| b == 0xFF) {
@@ -62,6 +63,6 @@ pub fn write_storage(
     storage_struct: &StorageStructure,
 ) -> Result<(), StorageError> {
     let ser = to_vec::<_, UPPER_BOUND_SIZE>(storage_struct)?;
-    flash.write(0, ser.deref()).map_err(StorageError::Write)?;
+    flash.write(STORAGE_PARTITION_OFFSET, ser.deref()).map_err(StorageError::Write)?;
     Ok(())
 }
