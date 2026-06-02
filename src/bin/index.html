@@ -29,7 +29,7 @@
             background-color: var(--bg-color);
             color: var(--text-primary);
             font-family: 'Outfit', sans-serif;
-            min-height: 100-vh;
+            min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -90,7 +90,7 @@
 
         header {
             text-align: center;
-            margin-bottom: 2.5rem;
+            margin-bottom: 2.2rem;
         }
 
         h1 {
@@ -168,9 +168,52 @@
             transform: scale(0.95);
         }
 
+        /* Tab Navigation */
+        .tabs {
+            display: flex;
+            background: rgba(0, 0, 0, 0.25);
+            padding: 4px;
+            border-radius: 14px;
+            margin-bottom: 2rem;
+            border: 1px solid var(--border-color);
+        }
+
+        .tab-btn {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            padding: 0.75rem 1rem;
+            font-family: inherit;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 10px;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .tab-btn:hover {
+            color: var(--text-primary);
+        }
+
+        .tab-btn.active {
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text-primary);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+            animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
         /* Form Controls */
         .form-group {
-            margin-bottom: 2rem;
+            margin-bottom: 1.5rem;
         }
 
         label {
@@ -186,8 +229,7 @@
             gap: 0.75rem;
         }
 
-        input[type="text"] {
-            flex-grow: 1;
+        input[type="text"], input[type="number"], textarea {
             background: rgba(0, 0, 0, 0.2);
             border: 1px solid var(--border-color);
             border-radius: 14px;
@@ -196,13 +238,78 @@
             font-size: 1rem;
             padding: 0.85rem 1.25rem;
             transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            width: 100%;
         }
 
-        input[type="text"]:focus {
+        input[type="text"] {
+            flex-grow: 1;
+        }
+
+        input[type="text"]:focus, input[type="number"]:focus, textarea:focus {
             border-color: rgba(99, 102, 241, 0.6);
             box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
             outline: none;
             background: rgba(0, 0, 0, 0.35);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 120px;
+        }
+
+        /* Form Row Layout */
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.25rem;
+            margin-bottom: 0.25rem;
+        }
+
+        @media (max-width: 600px) {
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Segmented Control */
+        .segmented-control {
+            display: flex;
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid var(--border-color);
+            padding: 3px;
+            border-radius: 12px;
+        }
+
+        .segment-btn {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            padding: 0.5rem 1rem;
+            font-family: inherit;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 9px;
+            transition: all 0.2s ease;
+        }
+
+        .segment-btn.active {
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text-primary);
+        }
+
+        /* Seed Preview Box */
+        .preview-box {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            color: #a5b4fc;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 0.75rem 1rem;
+            border-radius: 10px;
+            margin-top: 0.5rem;
+            word-break: break-all;
         }
 
         button.btn-submit {
@@ -241,7 +348,7 @@
             border: 1px solid var(--border-color);
             border-radius: 18px;
             padding: 1.75rem;
-            margin-top: 2rem;
+            margin-top: 1.5rem;
         }
 
         .result-group {
@@ -249,7 +356,7 @@
         }
 
         .result-group:last-of-type {
-            margin-bottom: 1.75rem;
+            margin-bottom: 1.25rem;
         }
 
         /* Status Banner */
@@ -291,6 +398,91 @@
             box-shadow: 0 0 15px rgba(239, 68, 68, 0.05);
         }
 
+        /* Winners grid */
+        .winners-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+
+        .winner-card {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0.01) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 14px;
+            padding: 1.25rem 1rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            animation: popIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+        }
+
+        .winner-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(99, 102, 241, 0.3);
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.05) 0%, rgba(168, 85, 247, 0.05) 100%);
+        }
+
+        .winner-rank {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
+            color: white;
+            padding: 2px 6px;
+            border-radius: 6px;
+            text-transform: uppercase;
+        }
+
+        .winner-card.rank-1 {
+            border-color: rgba(251, 191, 36, 0.3);
+            background: linear-gradient(135deg, rgba(251, 191, 36, 0.08) 0%, rgba(255, 255, 255, 0.01) 100%);
+        }
+
+        .winner-card.rank-1 .winner-rank {
+            background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+            color: #0b0c13;
+        }
+
+        .winner-card.rank-2 {
+            border-color: rgba(156, 163, 175, 0.3);
+            background: linear-gradient(135deg, rgba(156, 163, 175, 0.08) 0%, rgba(255, 255, 255, 0.01) 100%);
+        }
+
+        .winner-card.rank-2 .winner-rank {
+            background: linear-gradient(135deg, #9ca3af 0%, #6b7280 100%);
+        }
+
+        .winner-card.rank-3 {
+            border-color: rgba(217, 119, 6, 0.3);
+            background: linear-gradient(135deg, rgba(217, 119, 6, 0.08) 0%, rgba(255, 255, 255, 0.01) 100%);
+        }
+
+        .winner-card.rank-3 .winner-rank {
+            background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+        }
+
+        .winner-name {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-top: 1rem;
+            color: var(--text-primary);
+        }
+
+        .winner-details {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-top: 0.25rem;
+        }
+
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.8) translateY(10px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
         /* Spinner */
         .spinner {
             width: 20px;
@@ -328,43 +520,207 @@
             </div>
         </div>
 
-        <!-- Input Field -->
-        <div class="form-group">
-            <label for="vrf-input">Input Data / Seed String</label>
-            <div class="input-wrapper">
-                <input type="text" id="vrf-input" value="RNG Seed 2026" placeholder="Type custom input to sign...">
-                <button class="btn-submit" id="submit-btn" onclick="requestRandomness()" disabled>Generate Randomness</button>
+        <!-- Navigation Tabs -->
+        <div class="tabs">
+            <button class="tab-btn" id="tab-simple" onclick="switchTab('simple')">Single Sign</button>
+            <button class="tab-btn active" id="tab-raffle" onclick="switchTab('raffle')">Verifiable Raffle</button>
+            <button class="tab-btn" id="tab-verify" onclick="switchTab('verify')">Verify Draw</button>
+        </div>
+
+        <!-- Tab 1: Simple Sign -->
+        <div class="tab-content" id="content-simple">
+            <!-- Input Field -->
+            <div class="form-group">
+                <label for="vrf-input">Input Data / Seed String</label>
+                <div class="input-wrapper">
+                    <input type="text" id="vrf-input" value="RNG Seed 2026" placeholder="Type custom input to sign...">
+                    <button class="btn-submit" id="submit-btn" onclick="requestRandomness()" disabled>Generate Randomness</button>
+                </div>
+            </div>
+
+            <!-- Output display -->
+            <div class="results-panel">
+                <div class="result-group">
+                    <div class="panel-label">VRF Output (Point Hash)</div>
+                    <div class="key-display">
+                        <code class="hex-string" id="vrf-output">Waiting for generation...</code>
+                        <button class="btn-copy" onclick="copyText('vrf-output')" title="Copy Output">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="result-group">
+                    <div class="panel-label">VRF DLEQ Proof</div>
+                    <div class="key-display">
+                        <code class="hex-string" id="vrf-proof">Waiting for generation...</code>
+                        <button class="btn-copy" onclick="copyText('vrf-proof')" title="Copy Proof">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Verification banner -->
+                <div class="status-container status-loading" id="status-banner">
+                    <div class="spinner" id="status-icon-spinner"></div>
+                    <span id="status-icon-check" style="display: none;">✔</span>
+                    <span id="status-icon-cross" style="display: none;">❌</span>
+                    <span class="status-text" id="status-message">Initializing WebAssembly verifier...</span>
+                </div>
             </div>
         </div>
 
-        <!-- Output display -->
-        <div class="results-panel">
-            <div class="result-group">
-                <div class="panel-label">VRF Output (Point Hash)</div>
-                <div class="key-display">
-                    <code class="hex-string" id="vrf-output">Waiting for generation...</code>
-                    <button class="btn-copy" onclick="copyText('vrf-output')" title="Copy Output">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                    </button>
+        <!-- Tab 2: Verifiable Raffle -->
+        <div class="tab-content active" id="content-raffle">
+            <div class="form-group">
+                <label>Participant Input Mode</label>
+                <div class="segmented-control">
+                    <button class="segment-btn" id="mode-numeric" onclick="setRaffleMode('numeric')">Numeric Range</button>
+                    <button class="segment-btn active" id="mode-names" onclick="setRaffleMode('names')">List of Names</button>
                 </div>
             </div>
 
-            <div class="result-group">
-                <div class="panel-label">VRF DLEQ Proof</div>
-                <div class="key-display">
-                    <code class="hex-string" id="vrf-proof">Waiting for generation...</code>
-                    <button class="btn-copy" onclick="copyText('vrf-proof')" title="Copy Proof">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                    </button>
+            <div class="form-row">
+                <div class="form-group" id="group-numeric-count" style="display: none;">
+                    <label for="raffle-count">Number of Participants</label>
+                    <input type="number" id="raffle-count" value="100" min="1" oninput="onRaffleParamChange()">
+                </div>
+                <div class="form-group" id="group-names-list" style="grid-column: span 2;">
+                    <label for="raffle-names">Names (one per line)</label>
+                    <textarea id="raffle-names" placeholder="Alice&#10;Bob&#10;Charlie&#10;David&#10;Eve" oninput="onRaffleParamChange()">Alice
+Bob
+Charlie
+David
+Eve
+Frank
+Grace
+Heidi
+Ivan
+Judy</textarea>
+                </div>
+                <div class="form-group" id="group-winners">
+                    <label for="raffle-winners">Number of Winners (k)</label>
+                    <input type="number" id="raffle-winners" value="3" min="1" oninput="onRaffleParamChange()">
                 </div>
             </div>
 
-            <!-- Verification banner -->
-            <div class="status-container status-loading" id="status-banner">
-                <div class="spinner" id="status-icon-spinner"></div>
-                <span id="status-icon-check" style="display: none;">✔</span>
-                <span id="status-icon-cross" style="display: none;">❌</span>
-                <span class="status-text" id="status-message">Initializing WebAssembly verifier...</span>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="raffle-nonce">Nonce / Custom Salt</label>
+                    <div class="input-wrapper">
+                        <input type="text" id="raffle-nonce" placeholder="Custom seed or phrase..." oninput="onRaffleParamChange()">
+                        <button class="btn-submit" style="padding: 0.85rem 1rem;" onclick="generateRandomNonce()" title="Generate Random Nonce">🎲</button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="raffle-timestamp">Timestamp</label>
+                    <div class="input-wrapper" style="align-items: center; gap: 0.5rem;">
+                        <input type="text" id="raffle-timestamp" placeholder="Current timestamp..." oninput="onRaffleParamChange()" disabled>
+                        <div style="display: flex; align-items: center; gap: 0.25rem; white-space: nowrap;">
+                            <input type="checkbox" id="raffle-use-current-time" checked onchange="toggleRaffleTimeLock()">
+                            <label for="raffle-use-current-time" style="margin: 0; font-size: 0.75rem; font-weight: normal; color: var(--text-secondary);">Auto</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Constructed VRF Seed (Input)</label>
+                <div class="preview-box" id="raffle-seed-preview">raffle:ts=...;n=100;k=3;nonce=...</div>
+            </div>
+
+            <button class="btn-submit" id="raffle-submit-btn" style="width: 100%; margin-bottom: 1.5rem;" onclick="runRaffle()" disabled>Run Verifiable Draw</button>
+
+            <!-- Raffle Results Panel -->
+            <div class="results-panel" id="raffle-results" style="display: none;">
+                <!-- Verification banner -->
+                <div class="status-container status-loading" id="raffle-status-banner" style="margin-bottom: 1.5rem;">
+                    <div class="spinner" id="raffle-status-icon-spinner"></div>
+                    <span id="raffle-status-icon-check" style="display: none;">✔</span>
+                    <span id="raffle-status-icon-cross" style="display: none;">❌</span>
+                    <span class="status-text" id="raffle-status-message">Verifying...</span>
+                </div>
+
+                <!-- Winners Output -->
+                <div class="panel-label">Draw Results (Winners)</div>
+                <div class="winners-container" id="raffle-winners-list">
+                    <!-- Dynamic Winner Cards go here -->
+                </div>
+
+                <!-- Expandable Details -->
+                <div style="margin-top: 1.5rem; text-align: center;">
+                    <button class="btn-submit" style="background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-color); box-shadow: none; font-size: 0.85rem;" onclick="toggleDetails('raffle-crypto-details')">Toggle Cryptographic Details</button>
+                </div>
+
+                <div id="raffle-crypto-details" style="display: none; margin-top: 1.5rem; border-top: 1px solid var(--border-color); padding-top: 1.5rem;">
+                    <div class="result-group">
+                        <div class="panel-label">Used Seed</div>
+                        <code class="hex-string" id="raffle-used-seed"></code>
+                    </div>
+                    <div class="result-group">
+                        <div class="panel-label">VRF Output (Seed for PRNG)</div>
+                        <div class="key-display">
+                            <code class="hex-string" id="raffle-vrf-output"></code>
+                            <button class="btn-copy" onclick="copyText('raffle-vrf-output')" title="Copy Output">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="result-group">
+                        <div class="panel-label">VRF Proof</div>
+                        <div class="key-display">
+                            <code class="hex-string" id="raffle-vrf-proof"></code>
+                            <button class="btn-copy" onclick="copyText('raffle-vrf-proof')" title="Copy Proof">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <button class="btn-submit" style="width: 100%; background: var(--accent-primary); font-size: 0.85rem;" onclick="copyRaffleSummary()">Copy Complete Draw Summary</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 3: Verify Past Draw -->
+        <div class="tab-content" id="content-verify">
+            <div class="form-group">
+                <label for="verify-pubkey">Device Public Key (sr25519 hex)</label>
+                <input type="text" id="verify-pubkey" placeholder="Enter 32-byte public key hex...">
+            </div>
+            
+            <div class="form-group">
+                <label for="verify-seed">Seed String (e.g. raffle:ts=...)</label>
+                <input type="text" id="verify-seed" placeholder="Enter seed string signed by VRF...">
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="verify-output">VRF Output (32-byte hex)</label>
+                    <input type="text" id="verify-output" placeholder="Enter output hex...">
+                </div>
+                <div class="form-group">
+                    <label for="verify-proof">VRF Proof (64-byte hex)</label>
+                    <input type="text" id="verify-proof" placeholder="Enter proof hex...">
+                </div>
+            </div>
+
+            <button class="btn-submit" style="width: 100%; margin-bottom: 1.5rem;" onclick="runVerificationAndReconstruct()">Verify & Reconstruct Draw</button>
+
+            <!-- Verification Results Panel -->
+            <div class="results-panel" id="verify-results" style="display: none;">
+                <!-- Verification banner -->
+                <div class="status-container status-loading" id="verify-status-banner" style="margin-bottom: 1.5rem;">
+                    <div class="spinner" id="verify-status-icon-spinner"></div>
+                    <span id="verify-status-icon-check" style="display: none;">✔</span>
+                    <span id="verify-status-icon-cross" style="display: none;">❌</span>
+                    <span class="status-text" id="verify-status-message">Verifying...</span>
+                </div>
+
+                <div id="verify-reconstructed-winners-section" style="display: none;">
+                    <div class="panel-label">Reconstructed Winners</div>
+                    <div class="winners-container" id="verify-winners-list">
+                        <!-- Dynamic Winner Cards go here -->
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -372,11 +728,94 @@
     <script>
         let wasmInstance = null;
         let publicKeyHex = "";
+        let timeInterval = null;
+        let raffleMode = 'names';
+
+        // Tab Switching
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            document.getElementById(`tab-${tabId}`).classList.add('active');
+            document.getElementById(`content-${tabId}`).classList.add('active');
+        }
+
+        // Raffle Mode Switching
+        function setRaffleMode(mode) {
+            raffleMode = mode;
+            document.getElementById('mode-numeric').classList.toggle('active', mode === 'numeric');
+            document.getElementById('mode-names').classList.toggle('active', mode === 'names');
+            
+            document.getElementById('group-numeric-count').style.display = mode === 'numeric' ? 'block' : 'none';
+            document.getElementById('group-names-list').style.display = mode === 'names' ? 'block' : 'none';
+            
+            onRaffleParamChange();
+        }
+
+        // Get list of names entered in raffle
+        function getRaffleNames() {
+            const textarea = document.getElementById('raffle-names');
+            return textarea.value.split('\n')
+                .map(name => name.trim())
+                .filter(name => name.length > 0);
+        }
+
+        // Generate dynamic nonce
+        function generateRandomNonce() {
+            const bytes = new Uint8Array(8);
+            crypto.getRandomValues(bytes);
+            const hex = bytesToHex(bytes);
+            document.getElementById('raffle-nonce').value = hex;
+            onRaffleParamChange();
+        }
+
+        // Toggle automatic vs custom timestamps
+        function toggleRaffleTimeLock() {
+            const useCurrent = document.getElementById('raffle-use-current-time').checked;
+            const tsInput = document.getElementById('raffle-timestamp');
+            tsInput.disabled = useCurrent;
+            
+            if (useCurrent) {
+                tsInput.value = Date.now();
+                if (!timeInterval) {
+                    timeInterval = setInterval(() => {
+                        if (document.getElementById('raffle-use-current-time').checked) {
+                            tsInput.value = Date.now();
+                            onRaffleParamChange();
+                        }
+                    }, 1000);
+                }
+            } else {
+                if (timeInterval) {
+                    clearInterval(timeInterval);
+                    timeInterval = null;
+                }
+            }
+            onRaffleParamChange();
+        }
+
+        // Handle form state preview calculations
+        function onRaffleParamChange() {
+            const timestamp = document.getElementById('raffle-timestamp').value;
+            const winners = parseInt(document.getElementById('raffle-winners').value) || 0;
+            const nonce = document.getElementById('raffle-nonce').value;
+            
+            let n = 0;
+            if (raffleMode === 'numeric') {
+                n = parseInt(document.getElementById('raffle-count').value) || 0;
+            } else {
+                n = getRaffleNames().length;
+            }
+            
+            const seed = `raffle:ts=${timestamp};n=${n};k=${winners};nonce=${nonce}`;
+            document.getElementById('raffle-seed-preview').innerText = seed;
+            return { timestamp, n, k: winners, nonce, seed };
+        }
 
         // Copy functionality
         function copyText(elementId) {
             const text = document.getElementById(elementId).innerText;
-            if (text.startsWith("Fetching") || text.startsWith("Waiting")) return;
+            if (text.startsWith("Fetching") || text.startsWith("Waiting") || text === "") return;
             
             navigator.clipboard.writeText(text).then(() => {
                 alert("Copied to clipboard!");
@@ -398,7 +837,7 @@
             return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
         }
 
-        // Update status banner styling and text
+        // Update status banner styling and text (Tab 1)
         function setStatus(state, message) {
             const banner = document.getElementById('status-banner');
             const spinner = document.getElementById('status-icon-spinner');
@@ -425,6 +864,129 @@
             }
         }
 
+        // Update status banner styling and text (Tab 2)
+        function setRaffleStatus(state, message) {
+            const banner = document.getElementById('raffle-status-banner');
+            const spinner = document.getElementById('raffle-status-icon-spinner');
+            const check = document.getElementById('raffle-status-icon-check');
+            const cross = document.getElementById('raffle-status-icon-cross');
+            const messageEl = document.getElementById('raffle-status-message');
+
+            banner.className = 'status-container';
+            spinner.style.display = 'none';
+            check.style.display = 'none';
+            cross.style.display = 'none';
+
+            messageEl.innerText = message;
+
+            if (state === 'loading') {
+                banner.classList.add('status-loading');
+                spinner.style.display = 'block';
+            } else if (state === 'verified') {
+                banner.classList.add('status-verified');
+                check.style.display = 'inline';
+            } else if (state === 'failed') {
+                banner.classList.add('status-failed');
+                cross.style.display = 'inline';
+            }
+        }
+
+        // Update status banner styling and text (Tab 3)
+        function setVerifyStatus(state, message) {
+            const banner = document.getElementById('verify-status-banner');
+            const spinner = document.getElementById('verify-status-icon-spinner');
+            const check = document.getElementById('verify-status-icon-check');
+            const cross = document.getElementById('verify-status-icon-cross');
+            const messageEl = document.getElementById('verify-status-message');
+
+            banner.className = 'status-container';
+            spinner.style.display = 'none';
+            check.style.display = 'none';
+            cross.style.display = 'none';
+
+            messageEl.innerText = message;
+
+            if (state === 'loading') {
+                banner.classList.add('status-loading');
+                spinner.style.display = 'block';
+            } else if (state === 'verified') {
+                banner.classList.add('status-verified');
+                check.style.display = 'inline';
+            } else if (state === 'failed') {
+                banner.classList.add('status-failed');
+                cross.style.display = 'inline';
+            }
+        }
+
+        // SFC32 PRNG (Deterministic, fast, seedable)
+        function sfc32(a, b, c, d) {
+            return function() {
+                a >>>= 0; b >>>= 0; c >>>= 0; d >>>= 0; 
+                var t = (a + b) | 0;
+                a = b ^ (b >>> 9);
+                b = (c + (c << 3)) | 0;
+                c = (c << 21) | (c >>> 11);
+                d = (d + 1) | 0;
+                t = (t + d) | 0;
+                c = (c + t) | 0;
+                return (t >>> 0) / 4294967296;
+            }
+        }
+
+        // Deterministic k-permutation of n elements using Fisher-Yates with O(k) complexity
+        function getWinners(n, k, prng) {
+            const map = new Map();
+            const winners = [];
+            for (let i = 0; i < k && i < n; i++) {
+                const r = i + Math.floor(prng() * (n - i));
+                const valI = map.has(i) ? map.get(i) : i;
+                const valR = map.has(r) ? map.get(r) : r;
+                winners.push(valR);
+                map.set(r, valI);
+            }
+            return winners;
+        }
+
+        // Display results visually inside winners grid
+        function displayWinners(winners, originalNames, listElementId) {
+            const container = document.getElementById(listElementId);
+            container.innerHTML = '';
+            
+            winners.forEach((winnerIndex, idx) => {
+                const card = document.createElement('div');
+                card.className = `winner-card rank-${idx + 1}`;
+                card.style.animationDelay = `${idx * 150}ms`;
+                
+                const rankBadge = document.createElement('span');
+                rankBadge.className = 'winner-rank';
+                
+                let rankText = `${idx + 1}`;
+                if (idx === 0) rankText = '1st';
+                else if (idx === 1) rankText = '2nd';
+                else if (idx === 2) rankText = '3rd';
+                rankBadge.innerText = rankText;
+                
+                const nameEl = document.createElement('div');
+                nameEl.className = 'winner-name';
+                
+                const detailsEl = document.createElement('div');
+                detailsEl.className = 'winner-details';
+                
+                if (originalNames && originalNames.length > 0) {
+                    nameEl.innerText = originalNames[winnerIndex];
+                    detailsEl.innerText = `Index #${winnerIndex + 1}`;
+                } else {
+                    nameEl.innerText = `Participant #${winnerIndex + 1}`;
+                    detailsEl.innerText = `ID: ${winnerIndex + 1}`;
+                }
+                
+                card.appendChild(rankBadge);
+                card.appendChild(nameEl);
+                card.appendChild(detailsEl);
+                container.appendChild(card);
+            });
+        }
+
         // Init PK and WASM
         async function init() {
             try {
@@ -433,6 +995,7 @@
                 const pkData = await pkRes.json();
                 publicKeyHex = pkData.public_key;
                 document.getElementById('public-key-hex').innerText = publicKeyHex;
+                document.getElementById('verify-pubkey').value = publicKeyHex;
 
                 // 2. Fetch WASM verifier bytes
                 const wasmRes = await fetch('/schnorrkel_verifier.wasm');
@@ -442,6 +1005,11 @@
 
                 setStatus('loading', 'Verifier loaded. Ready to generate and verify.');
                 document.getElementById('submit-btn').disabled = false;
+                document.getElementById('raffle-submit-btn').disabled = false;
+                
+                // Initialize default raffle state
+                generateRandomNonce();
+                toggleRaffleTimeLock();
             } catch (err) {
                 console.error("Init failed:", err);
                 setStatus('failed', "Initialization error: " + err.message);
@@ -487,7 +1055,91 @@
             }
         }
 
-        function verifyLocally(input, outputBytes, proofBytes) {
+        async function runRaffle() {
+            const submitBtn = document.getElementById('raffle-submit-btn');
+            const resultsPanel = document.getElementById('raffle-results');
+            
+            // Freeze timestamp for the current draw if in auto mode
+            const isAuto = document.getElementById('raffle-use-current-time').checked;
+            if (isAuto && timeInterval) {
+                clearInterval(timeInterval);
+                timeInterval = null;
+            }
+            
+            const { timestamp, n, k, nonce, seed } = onRaffleParamChange();
+            
+            if (n <= 0) {
+                alert("Number of participants must be at least 1.");
+                toggleRaffleTimeLock();
+                return;
+            }
+            if (k <= 0) {
+                alert("Number of winners must be at least 1.");
+                toggleRaffleTimeLock();
+                return;
+            }
+            if (k > n) {
+                alert("Number of winners cannot exceed the number of participants.");
+                toggleRaffleTimeLock();
+                return;
+            }
+            
+            submitBtn.disabled = true;
+            resultsPanel.style.display = 'block';
+            setRaffleStatus('loading', "Querying VRF values from ESP32...");
+            
+            try {
+                const response = await fetch(`/api/randomness?input=${encodeURIComponent(seed)}`);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                
+                const outputHex = bytesToHex(data.output);
+                const proofHex = bytesToHex(data.proof);
+                
+                document.getElementById('raffle-used-seed').innerText = seed;
+                document.getElementById('raffle-vrf-output').innerText = outputHex;
+                document.getElementById('raffle-vrf-proof').innerText = proofHex;
+                
+                setRaffleStatus('loading', "Cryptographically verifying VRF proof locally...");
+                await new Promise(r => setTimeout(r, 450));
+                
+                const verified = verifyLocally(seed, data.output, data.proof);
+                
+                if (verified) {
+                    setRaffleStatus('verified', "Local WASM Verification: Validated Cryptographically Secure");
+                    
+                    // Seed the PRNG using the VRF output (first 16 bytes)
+                    const outputBytes = new Uint8Array(data.output);
+                    const view = new DataView(outputBytes.buffer, outputBytes.byteOffset, outputBytes.byteLength);
+                    const a = view.getUint32(0, true);
+                    const b = view.getUint32(4, true);
+                    const c = view.getUint32(8, true);
+                    const d = view.getUint32(12, true);
+                    const prng = sfc32(a, b, c, d);
+                    
+                    const winners = getWinners(n, k, prng);
+                    const originalNames = raffleMode === 'names' ? getRaffleNames() : null;
+                    
+                    displayWinners(winners, originalNames, 'raffle-winners-list');
+                } else {
+                    setRaffleStatus('failed', "Local WASM Verification: Failed! Signature/Proof Mismatch");
+                    document.getElementById('raffle-winners-list').innerHTML = '';
+                }
+            } catch (err) {
+                console.error(err);
+                setRaffleStatus('failed', "Network/VRF Error: " + err.message);
+                document.getElementById('raffle-winners-list').innerHTML = '';
+            } finally {
+                submitBtn.disabled = false;
+                // Resume live updates if auto-timestamp is checked
+                toggleRaffleTimeLock();
+            }
+        }
+
+        // Verify locally using WebAssembly Memory
+        function verifyLocally(input, outputBytes, proofBytes, pkHexOverride) {
             if (!wasmInstance) {
                 throw new Error("Verifier not loaded");
             }
@@ -500,7 +1152,12 @@
             const proofPtr = exports.get_proof_ptr();
             const inputPtr = exports.get_input_ptr();
             
-            const pkBytes = hexToBytes(publicKeyHex);
+            const targetPkHex = pkHexOverride || publicKeyHex;
+            if (targetPkHex.length !== 64) {
+                throw new Error("Invalid public key length. Must be 32 bytes (64 hex characters).");
+            }
+            
+            const pkBytes = hexToBytes(targetPkHex);
             const outputUint8 = new Uint8Array(outputBytes);
             const proofUint8 = new Uint8Array(proofBytes);
             const inputBytes = new TextEncoder().encode(input);
@@ -511,13 +1168,134 @@
             
             // Set values in WASM Memory
             new Uint8Array(memory.buffer, pkPtr, 32).set(pkBytes);
-            new Uint8Array(memory.buffer, outputPtr, 32).set(outputBytes);
-            new Uint8Array(memory.buffer, proofPtr, 64).set(proofBytes);
+            new Uint8Array(memory.buffer, outputPtr, 32).set(outputUint8);
+            new Uint8Array(memory.buffer, proofPtr, 64).set(proofUint8);
             new Uint8Array(memory.buffer, inputPtr, inputBytes.length).set(inputBytes);
             
-            // Call WASM function
+            // Call WASM verification function
             const result = exports.verify_vrf(inputBytes.length);
             return result === 1;
+        }
+
+        // Toggle visibility of details
+        function toggleDetails(elementId) {
+            const el = document.getElementById(elementId);
+            el.style.display = el.style.display === 'none' ? 'block' : 'none';
+        }
+
+        // Format and copy complete raffle summary
+        function copyRaffleSummary() {
+            const pubKey = publicKeyHex;
+            const seed = document.getElementById('raffle-used-seed').innerText;
+            const output = document.getElementById('raffle-vrf-output').innerText;
+            const proof = document.getElementById('raffle-vrf-proof').innerText;
+            
+            const winnersList = Array.from(document.querySelectorAll('#raffle-winners-list .winner-card')).map(card => {
+                const rank = card.querySelector('.winner-rank').innerText;
+                const name = card.querySelector('.winner-name').innerText;
+                const details = card.querySelector('.winner-details').innerText;
+                return `${rank}: ${name} (${details})`;
+            }).join('\n');
+            
+            const summary = `--- VERIFIABLE DRAW SUMMARY ---
+Device Public Key (sr25519): ${pubKey}
+VRF Seed Input: ${seed}
+VRF Output (Point Hash): ${output}
+VRF Proof: ${proof}
+
+Winners:
+${winnersList}
+-------------------------------`;
+            
+            navigator.clipboard.writeText(summary).then(() => {
+                alert("Draw summary copied to clipboard!");
+            }).catch(err => {
+                console.error("Copy failed", err);
+            });
+        }
+
+        // Parse custom seed formatted for raffles
+        function parseRaffleSeed(seed) {
+            const match = seed.match(/^raffle:ts=(\d+);n=(\d+);k=(\d+);nonce=(.*)$/);
+            if (!match) return null;
+            return {
+                timestamp: parseInt(match[1]),
+                n: parseInt(match[2]),
+                k: parseInt(match[3]),
+                nonce: match[4]
+            };
+        }
+
+        // Verify and reconstruct a past draw deterministically
+        function runVerificationAndReconstruct() {
+            const pubKey = document.getElementById('verify-pubkey').value.trim();
+            const seed = document.getElementById('verify-seed').value.trim();
+            const outputHex = document.getElementById('verify-output').value.trim();
+            const proofHex = document.getElementById('verify-proof').value.trim();
+            
+            const resultsPanel = document.getElementById('verify-results');
+            const winnersSection = document.getElementById('verify-reconstructed-winners-section');
+            const winnersList = document.getElementById('verify-winners-list');
+            
+            if (!pubKey || !seed || !outputHex || !proofHex) {
+                alert("Please fill in all verification fields.");
+                return;
+            }
+            
+            resultsPanel.style.display = 'block';
+            winnersSection.style.display = 'none';
+            setVerifyStatus('loading', "Cryptographically verifying VRF signature locally...");
+            
+            try {
+                const outputBytes = hexToBytes(outputHex);
+                const proofBytes = hexToBytes(proofHex);
+                
+                if (outputBytes.length !== 32) {
+                    throw new Error("VRF Output must be exactly 32 bytes (64 hex characters)");
+                }
+                if (proofBytes.length !== 64) {
+                    throw new Error("VRF Proof must be exactly 64 bytes (128 hex characters)");
+                }
+                
+                const verified = verifyLocally(seed, outputBytes, proofBytes, pubKey);
+                
+                if (verified) {
+                    setVerifyStatus('verified', "Local WASM Verification SUCCESS: Signature is Valid!");
+                    
+                    // Parse seed
+                    const parsed = parseRaffleSeed(seed);
+                    if (parsed) {
+                        const { n, k } = parsed;
+                        
+                        // Seed the PRNG
+                        const view = new DataView(outputBytes.buffer, outputBytes.byteOffset, outputBytes.byteLength);
+                        const a = view.getUint32(0, true);
+                        const b = view.getUint32(4, true);
+                        const c = view.getUint32(8, true);
+                        const d = view.getUint32(12, true);
+                        const prng = sfc32(a, b, c, d);
+                        
+                        const winners = getWinners(n, k, prng);
+                        displayWinners(winners, null, 'verify-winners-list');
+                        winnersSection.style.display = 'block';
+                    } else {
+                        // Valid signature but not raffle draw seed
+                        winnersList.innerHTML = '';
+                        const msg = document.createElement('div');
+                        msg.style.padding = '1rem';
+                        msg.style.color = 'var(--text-secondary)';
+                        msg.style.fontSize = '0.9rem';
+                        msg.innerText = "Signature is valid, but the seed format does not match a standard raffle draw seed (raffle:ts=...;n=...;k=...;nonce=...). No winners to reconstruct.";
+                        winnersList.appendChild(msg);
+                        winnersSection.style.display = 'block';
+                    }
+                } else {
+                    setVerifyStatus('failed', "Local WASM Verification FAILED: Signature/Proof Mismatch or invalid key.");
+                }
+            } catch (err) {
+                console.error(err);
+                setVerifyStatus('failed', "Verification Error: " + err.message);
+            }
         }
 
         init();
