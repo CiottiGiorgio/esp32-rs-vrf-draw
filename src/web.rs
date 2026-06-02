@@ -57,9 +57,15 @@ async fn serve_index() -> impl picoserve::response::IntoResponse {
 
 async fn serve_wasm() -> impl picoserve::response::IntoResponse {
     let wasm = include_bytes!(
-        "../schnorrkel-verifier-wasm/target/wasm32-unknown-unknown/release/schnorrkel_verifier_wasm.wasm"
+        "../schnorrkel-verifier-wasm/target/wasm32-unknown-unknown/release/schnorrkel_verifier_wasm.wasm.gz"
     );
-    (("Content-Type", "application/wasm"), &wasm[..])
+    (
+        [
+            ("Content-Type", "application/wasm"),
+            ("Content-Encoding", "gzip"),
+        ],
+        &wasm[..],
+    )
 }
 
 async fn serve_public_key(State(state): State<&'static AppState>) -> Json<PublicKeyResponse> {

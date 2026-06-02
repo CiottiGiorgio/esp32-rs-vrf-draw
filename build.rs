@@ -1,4 +1,38 @@
 fn main() {
+    // Compile and gzip the WASM verifier binary if changes occur
+    println!("cargo:rerun-if-changed=schnorrkel-verifier-wasm/src/lib.rs");
+    println!("cargo:rerun-if-changed=schnorrkel-verifier-wasm/Cargo.toml");
+
+    let status = std::process::Command::new("cargo")
+        .args([
+            "build",
+            "--manifest-path",
+            "schnorrkel-verifier-wasm/Cargo.toml",
+            "--target",
+            "wasm32-unknown-unknown",
+            "--release",
+        ])
+        .env_remove("RUSTFLAGS")
+        .env_remove("CARGO_ENCODED_RUSTFLAGS")
+        .status()
+        .expect("failed to run cargo build for wasm");
+
+    if !status.success() {
+        panic!("failed to build wasm verifier");
+    }
+
+    let gzip_status = std::process::Command::new("gzip")
+        .args([
+            "-fk9",
+            "schnorrkel-verifier-wasm/target/wasm32-unknown-unknown/release/schnorrkel_verifier_wasm.wasm",
+        ])
+        .status()
+        .expect("failed to run gzip for wasm verifier");
+
+    if !gzip_status.success() {
+        panic!("failed to gzip wasm verifier");
+    }
+
     linker_be_nice();
     println!("cargo:rustc-link-arg=-Tdefmt.x");
     // make sure linkall.x is the last linker script (otherwise might cause problems with flip-link)
