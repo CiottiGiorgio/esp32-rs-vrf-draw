@@ -63,6 +63,7 @@ async fn serve_wasm() -> impl picoserve::response::IntoResponse {
         [
             ("Content-Type", "application/wasm"),
             ("Content-Encoding", "gzip"),
+            ("Cache-Control", "public, max-age=31536000, immutable"),
         ],
         &wasm[..],
     )
