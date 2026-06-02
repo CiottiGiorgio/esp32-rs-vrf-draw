@@ -21,12 +21,12 @@ struct RandomnessResponse {
 
 #[derive(Serialize)]
 struct PublicKeyResponse {
-    public_key: alloc::string::String,
+    public_key: &'static str,
 }
 
 struct AppState {
     task_id: usize,
-    public_key_hex: alloc::string::String,
+    public_key_hex: &'static str,
     keypair: &'static Keypair,
 }
 
@@ -73,7 +73,7 @@ async fn serve_wasm() -> impl picoserve::response::IntoResponse {
 
 async fn serve_public_key(State(state): State<&'static AppState>) -> Json<PublicKeyResponse> {
     Json(PublicKeyResponse {
-        public_key: state.public_key_hex.clone(),
+        public_key: state.public_key_hex,
     })
 }
 
@@ -154,33 +154,33 @@ pub fn start_web_server(
     static APP_ROUTERS: StaticCell<[AppRouter<AppProps>; WEB_TASK_POOL_SIZE]> = StaticCell::new();
     static EXECUTOR_CORE1: StaticCell<esp_rtos::embassy::Executor> = StaticCell::new();
     static KEYPAIR: StaticCell<Keypair> = StaticCell::new();
+    static PUBLIC_KEY_HEX: StaticCell<alloc::string::String> = StaticCell::new();
     static mut APP_CORE_STACK: esp_hal::system::Stack<8192> = esp_hal::system::Stack::new();
 
     let public_key = keypair.public;
-    let bytes = &public_key.to_bytes();
-    let public_key_hex = hex::encode(bytes);
+    let public_key_hex = PUBLIC_KEY_HEX.init(hex::encode(&public_key.to_bytes())).as_str();
 
     let keypair_ref = KEYPAIR.init(keypair);
 
     let app_states: &'static [AppState; WEB_TASK_POOL_SIZE] = APP_STATES.init([
         AppState {
             task_id: 0,
-            public_key_hex: public_key_hex.clone(),
+            public_key_hex,
             keypair: keypair_ref,
         },
         AppState {
             task_id: 1,
-            public_key_hex: public_key_hex.clone(),
+            public_key_hex,
             keypair: keypair_ref,
         },
         AppState {
             task_id: 2,
-            public_key_hex: public_key_hex.clone(),
+            public_key_hex,
             keypair: keypair_ref,
         },
         AppState {
             task_id: 3,
-            public_key_hex: public_key_hex.clone(),
+            public_key_hex,
             keypair: keypair_ref,
         },
     ]);
