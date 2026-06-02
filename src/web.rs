@@ -155,7 +155,7 @@ pub fn start_web_server(
     static EXECUTOR_CORE1: StaticCell<esp_rtos::embassy::Executor> = StaticCell::new();
     static KEYPAIR: StaticCell<Keypair> = StaticCell::new();
     static PUBLIC_KEY_HEX: StaticCell<alloc::string::String> = StaticCell::new();
-    static mut APP_CORE_STACK: esp_hal::system::Stack<8192> = esp_hal::system::Stack::new();
+    static APP_CORE_STACK: StaticCell<esp_hal::system::Stack<8192>> = StaticCell::new();
 
     let public_key = keypair.public;
     let public_key_hex = PUBLIC_KEY_HEX.init(hex::encode(&public_key.to_bytes())).as_str();
@@ -192,11 +192,13 @@ pub fn start_web_server(
         AppProps { state: &app_states[3] }.build_app(),
     ]);
 
+    let app_core_stack = APP_CORE_STACK.init(esp_hal::system::Stack::new());
+
     // Start Core 1 Executor
     esp_rtos::start_second_core(
         cpu_ctrl,
         software_interrupt1,
-        unsafe { &mut *core::ptr::addr_of_mut!(APP_CORE_STACK) },
+        app_core_stack,
         move || {
             let executor = EXECUTOR_CORE1.init(esp_rtos::embassy::Executor::new());
             executor.run(|spawner| {
