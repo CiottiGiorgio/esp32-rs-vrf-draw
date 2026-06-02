@@ -30,25 +30,16 @@ struct AppState {
     keypair: &'static Keypair,
 }
 
-struct CryptoRequest {
-    input: alloc::string::String,
-}
-
-struct CryptoResponse {
-    output: alloc::string::String,
-    proof: alloc::string::String,
-}
-
 const WEB_TASK_POOL_SIZE: usize = 4;
 
-static CRYPTO_REQUESTS: [Signal<CriticalSectionRawMutex, CryptoRequest>; WEB_TASK_POOL_SIZE] = [
+static CRYPTO_REQUESTS: [Signal<CriticalSectionRawMutex, RandomnessQuery>; WEB_TASK_POOL_SIZE] = [
     Signal::new(),
     Signal::new(),
     Signal::new(),
     Signal::new(),
 ];
 
-static CRYPTO_RESPONSES: [Signal<CriticalSectionRawMutex, CryptoResponse>; WEB_TASK_POOL_SIZE] = [
+static CRYPTO_RESPONSES: [Signal<CriticalSectionRawMutex, RandomnessResponse>; WEB_TASK_POOL_SIZE] = [
     Signal::new(),
     Signal::new(),
     Signal::new(),
@@ -81,16 +72,9 @@ async fn serve_randomness(
     State(state): State<&'static AppState>,
     Query(query): Query<RandomnessQuery>,
 ) -> Json<RandomnessResponse> {
-    let req = CryptoRequest {
-        input: query.input,
-    };
-    CRYPTO_REQUESTS[state.task_id].signal(req);
+    CRYPTO_REQUESTS[state.task_id].signal(query);
     let res = CRYPTO_RESPONSES[state.task_id].wait().await;
-
-    Json(RandomnessResponse {
-        output: res.output,
-        proof: res.proof,
-    })
+    Json(res)
 }
 
 impl AppBuilder for AppProps {
@@ -139,7 +123,7 @@ async fn crypto_worker_task(task_id: usize, state: &'static AppState) {
         let bytes = &proof.to_bytes();
         let proof = hex::encode(bytes);
 
-        CRYPTO_RESPONSES[task_id].signal(CryptoResponse { output, proof });
+        CRYPTO_RESPONSES[task_id].signal(RandomnessResponse { output, proof });
     }
 }
 
