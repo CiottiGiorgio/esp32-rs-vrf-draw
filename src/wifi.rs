@@ -10,6 +10,8 @@ use static_cell::StaticCell;
 
 const SSID: &str = env!("SSID");
 const PASSWORD: &str = env!("PASSWORD");
+const FALLBACK_SSID: Option<&str> = option_env!("FALLBACK_SSID");
+const FALLBACK_PASSWORD: Option<&str> = option_env!("FALLBACK_PASSWORD");
 
 static STACK_RESOURCES: StaticCell<StackResources<12>> = StaticCell::new();
 
@@ -47,11 +49,7 @@ pub async fn init_wifi(
     wifi_peripheral: esp_hal::peripherals::WIFI<'static>,
     trng: &Trng,
 ) -> embassy_net::Stack<'static> {
-    let station_config = Config::Station(
-        StationConfig::default()
-            .with_ssid(SSID)
-            .with_password(PASSWORD.into()),
-    );
+    let station_config = Config::Station(StationConfig::default());
 
     info!("Starting wi-fi");
     let (mut controller, interfaces) = esp_radio::wifi::new(
@@ -76,9 +74,34 @@ pub async fn init_wifi(
     info!("Scan wi-fi");
     let scan_config = ScanConfig::default().with_max(10);
     let result = controller.scan_async(&scan_config).await.unwrap();
-    for ap in result {
-        info!("{:?}", defmt::Debug2Format(&ap))
+    for ap in &result {
+        info!("{:?}", defmt::Debug2Format(ap))
     }
+
+    let mut selected_ssid = SSID;
+    let mut selected_password = PASSWORD;
+
+    if let Some(fallback_ssid) = FALLBACK_SSID {
+        let home_ssid: esp_radio::wifi::Ssid = SSID.try_into().unwrap_or_else(|_| panic!("Invalid home SSID"));
+        let fallback_ssid_obj: esp_radio::wifi::Ssid = fallback_ssid.try_into().unwrap_or_else(|_| panic!("Invalid fallback SSID"));
+
+        let home_found = result.iter().any(|ap| ap.ssid == home_ssid);
+
+        if !home_found && result.iter().any(|ap| ap.ssid == fallback_ssid_obj) {
+            info!("Home network not found, but fallback network '{}' found. Switching.", fallback_ssid);
+            selected_ssid = fallback_ssid;
+            selected_password = FALLBACK_PASSWORD.unwrap_or("");
+        } else {
+            info!("Using home network '{}' (found: {}).", SSID, home_found);
+        }
+    }
+
+    let target_config = Config::Station(
+        StationConfig::default()
+            .with_ssid(selected_ssid)
+            .with_password(selected_password.into()),
+    );
+    controller.set_config(&target_config).expect("Failed to set configuration");
 
     spawner.spawn(connection(controller).unwrap());
     spawner.spawn(net_task(runner).unwrap());
