@@ -394,6 +394,10 @@
             return bytes;
         }
 
+        function bytesToHex(bytes) {
+            return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
         // Update status banner styling and text
         function setStatus(state, message) {
             const banner = document.getElementById('status-banner');
@@ -456,8 +460,11 @@
                 const response = await fetch(`/api/randomness?input=${encodeURIComponent(inputVal)}`);
                 const data = await response.json();
                 
-                document.getElementById('vrf-output').innerText = data.output;
-                document.getElementById('vrf-proof').innerText = data.proof;
+                const outputHex = bytesToHex(data.output);
+                const proofHex = bytesToHex(data.proof);
+                
+                document.getElementById('vrf-output').innerText = outputHex;
+                document.getElementById('vrf-proof').innerText = proofHex;
                 
                 // Verify using local WebAssembly compilation
                 setStatus('loading', "Cryptographically verifying VRF proof locally...");
@@ -480,7 +487,7 @@
             }
         }
 
-        function verifyLocally(input, outputHex, proofHex) {
+        function verifyLocally(input, outputBytes, proofBytes) {
             if (!wasmInstance) {
                 throw new Error("Verifier not loaded");
             }
@@ -494,8 +501,8 @@
             const inputPtr = exports.get_input_ptr();
             
             const pkBytes = hexToBytes(publicKeyHex);
-            const outputBytes = hexToBytes(outputHex);
-            const proofBytes = hexToBytes(proofHex);
+            const outputUint8 = new Uint8Array(outputBytes);
+            const proofUint8 = new Uint8Array(proofBytes);
             const inputBytes = new TextEncoder().encode(input);
             
             if (inputBytes.length > 512) {

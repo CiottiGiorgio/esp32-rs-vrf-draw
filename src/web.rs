@@ -4,7 +4,7 @@ use embassy_sync::signal::Signal;
 use picoserve::extract::{Query, State};
 use picoserve::response::Json;
 use picoserve::{AppBuilder, AppRouter, Router, routing::get};
-use schnorrkel::{Keypair, signing_context};
+use schnorrkel::{Keypair, signing_context, vrf::{VRF_PREOUT_LENGTH, VRF_PROOF_LENGTH}};
 use serde::{Deserialize, Serialize};
 use static_cell::StaticCell;
 
@@ -15,8 +15,18 @@ struct RandomnessQuery {
 
 #[derive(Serialize)]
 struct RandomnessResponse {
-    output: alloc::string::String,
-    proof: alloc::string::String,
+    #[serde(serialize_with = "serialize_as_slice")]
+    output: [u8; VRF_PREOUT_LENGTH],
+    #[serde(serialize_with = "serialize_as_slice")]
+    proof: [u8; VRF_PROOF_LENGTH],
+}
+
+fn serialize_as_slice<S, const N: usize>(bytes: &[u8; N], serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: serde::Serializer,
+{
+    use serde::Serialize;
+    bytes.as_slice().serialize(serializer)
 }
 
 #[derive(Serialize)]
@@ -131,10 +141,8 @@ async fn crypto_worker_task(task_id: usize, state: &'static AppState) {
         let transcript = ctx.bytes(req.input.as_bytes());
         let (inout, proof, _) = state.keypair.vrf_sign(transcript);
 
-        let bytes = &inout.to_preout().to_bytes();
-        let output = hex::encode(bytes);
-        let bytes = &proof.to_bytes();
-        let proof = hex::encode(bytes);
+        let output = inout.to_preout().to_bytes();
+        let proof = proof.to_bytes();
 
         CRYPTO_RESPONSES[task_id].signal(RandomnessResponse { output, proof });
     }
