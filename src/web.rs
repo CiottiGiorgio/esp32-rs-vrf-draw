@@ -123,7 +123,7 @@ async fn web_task(
 ) -> ! {
     let port = 80;
     let mut tcp_rx_buffer = [0; 1024];
-    let mut tcp_tx_buffer = [0; 1024];
+    let mut tcp_tx_buffer = [0; 4096];
     let mut http_buffer = [0; 2048];
 
     picoserve::Server::new(app, &CONFIG, &mut http_buffer)
