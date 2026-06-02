@@ -51,8 +51,14 @@ struct AppProps {
 }
 
 async fn serve_index() -> impl picoserve::response::IntoResponse {
-    let html = include_str!("bin/index.html");
-    (("Content-Type", "text/html"), html)
+    let html = include_bytes!("bin/index.html.gz");
+    (
+        [
+            ("Content-Type", "text/html"),
+            ("Content-Encoding", "gzip"),
+        ],
+        &html[..],
+    )
 }
 
 async fn serve_wasm() -> impl picoserve::response::IntoResponse {

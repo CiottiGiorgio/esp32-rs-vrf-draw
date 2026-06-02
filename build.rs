@@ -2,6 +2,7 @@ fn main() {
     // Compile and gzip the WASM verifier binary if changes occur
     println!("cargo:rerun-if-changed=schnorrkel-verifier-wasm/src/lib.rs");
     println!("cargo:rerun-if-changed=schnorrkel-verifier-wasm/Cargo.toml");
+    println!("cargo:rerun-if-changed=src/bin/index.html");
 
     let status = std::process::Command::new("cargo")
         .args([
@@ -31,6 +32,19 @@ fn main() {
 
     if !gzip_status.success() {
         panic!("failed to gzip wasm verifier");
+    }
+
+    // Gzip the HTML file if changes occur
+    let gzip_html_status = std::process::Command::new("gzip")
+        .args([
+            "-fk9",
+            "src/bin/index.html",
+        ])
+        .status()
+        .expect("failed to run gzip for index.html");
+
+    if !gzip_html_status.success() {
+        panic!("failed to gzip index.html");
     }
 
     linker_be_nice();
