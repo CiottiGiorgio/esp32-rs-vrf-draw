@@ -121,7 +121,13 @@ async fn main(spawner: Spawner) -> ! {
 
     let stack = coin_toss::wifi::init_wifi(spawner, peripherals.WIFI, &trng).await;
 
-    coin_toss::web::start_web_server(spawner, stack, keypair);
+    coin_toss::web::start_web_server(
+        spawner,
+        stack,
+        keypair,
+        peripherals.CPU_CTRL,
+        sw_interrupt.software_interrupt1,
+    );
 
     loop {
         Timer::after(Duration::from_secs(1)).await;
